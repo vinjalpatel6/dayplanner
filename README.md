@@ -55,6 +55,17 @@ Then, on the phone, choose **Share → Add to Home Screen** (iPhone, Safari) or 
 - **Private notifications.** By default, reminders on the lock screen don't show event names.
 - `_headers` adds the same protections as HTTP headers on Netlify and Cloudflare Pages.
 
+## Backups (if browser data is cleared)
+
+The planner lives in the browser, so clearing browsing data or losing the device would erase it. Daybloom guards against that:
+
+- **Back up now** (Settings → Backups, or the reminder on Today) creates an **always-encrypted** file, using her passcode or a backup password. On phones it opens the share sheet so she can save straight to iCloud Drive or Google Drive; on laptops it downloads into a folder she can sync with OneDrive or iCloud.
+- A gentle reminder appears when a backup is due (every week by default; adjustable).
+- The app asks the browser to keep its storage persistent so it isn't cleared automatically when space is low.
+- **Restore** on any device: open Daybloom, Settings → Restore from backup, choose the file, enter its password.
+
+Because the file is encrypted before it leaves the app, the cloud service storing it only ever sees scrambled data.
+
 ## The gift page
 
 `gift.html` is an animated reveal: an envelope, then your letter writing itself, then a gift box that opens into Daybloom.

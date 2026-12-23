@@ -88,7 +88,7 @@ const SCENES = { sky: 'Living sky', aurora: 'Aurora', petals: 'Petals', rain: 'C
 function defaults() {
   return {
     version: 1,
-    settings: { name: '', welcomed: false, theme: 'blossom', accent: '', bg: '', waterGoal: 8, budget: 2000, currency: '$', reminders: false, privateNotifs: true, autoLock: 10, focusMin: 25, breakMin: 5,
+    settings: { name: '', welcomed: false, theme: 'blossom', accent: '', bg: '', waterGoal: 8, budget: 2000, currency: '$', reminders: false, privateNotifs: true, autoLock: 10, backupEvery: 7, lastBackup: null, focusMin: 25, breakMin: 5,
       scene: 'sky', glass: true, glassAlpha: 62, glassBlur: 22, menu: 'left', menuCompact: false, motion: 'auto', font: 'classic', density: 'cozy' },
     tasks: [], events: [], expenses: [], books: [], goals: [], resets: {}, days: {},
     habits: [
@@ -136,6 +136,7 @@ function sanitize(input) {
       menu: okEnum(s.menu, ['left', 'right', 'top', 'bottom'], b.menu), menuCompact: !!s.menuCompact,
       motion: okEnum(s.motion, ['auto', 'full', 'gentle', 'off'], b.motion), font: okEnum(s.font, ['classic', 'modern', 'rounded'], b.font),
       density: okEnum(s.density, ['cozy', 'compact'], b.density), autoLock: okNum(s.autoLock, 0, 240, b.autoLock),
+      backupEvery: okNum(s.backupEvery, 0, 90, b.backupEvery), lastBackup: okDate(s.lastBackup),
     },
     tasks: arr(d.tasks).map(obj).map(x => ({ id: okId(x.id), title: str(x.title, 300) || 'Untitled', area: area(x.area), due: okDate(x.due), star: !!x.star, done: !!x.done, doneAt: okDate(x.doneAt), notes: str(x.notes, 5000), created: okNum(x.created, 0, 1e14, Date.now()) })),
     events: arr(d.events).map(obj).map(e => ({ id: okId(e.id), title: str(e.title, 300) || 'Event', date: okDate(e.date) || today(), time: okTime(e.time), area: area(e.area), notes: str(e.notes, 5000) })),
@@ -249,6 +250,33 @@ function habitStats(h) {
   return { streak, best, freezes, total: count };
 }
 const currentBook = () => S.books.find(b => !b.finished);
+
+/* ---------- backups ----------
+   Always encrypted (AES-256-GCM). On phones the share sheet lets her save straight to
+   iCloud Drive / Google Drive; on laptops it downloads so she can keep it in a synced folder. */
+const hasData = () => S.tasks.length + S.events.length + S.expenses.length + S.books.length + S.goals.length + Object.keys(S.days).length > 0;
+function daysSince(d) { return d ? Math.round((parseYmd(today()) - parseYmd(d)) / 864e5) : Infinity; }
+const backupDue = () => S.settings.backupEvery > 0 && hasData() && daysSince(S.settings.lastBackup) >= S.settings.backupEvery;
+async function deliverBackup(content) {
+  const name = `daybloom-backup-${today()}.json`;
+  const file = new File([content], name, { type: 'application/json' });
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Daybloom backup' }); return markBackedUp(); }
+    catch (e) { if (e.name === 'AbortError') return false; /* otherwise fall back to a download */ }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return markBackedUp();
+}
+function markBackedUp() {
+  S.settings.lastBackup = today(); save();
+  toast('🔒 Encrypted backup saved. Keep it in iCloud Drive, Google Drive or OneDrive.');
+  return true;
+}
+// Ask the browser not to clear Daybloom's storage when space runs low.
+function askPersistentStorage() { try { navigator.storage?.persist?.(); } catch (e) { /* optional */ } }
 
 /* ---------- quick capture: type it like you'd say it ---------- */
 const DAYNAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -607,6 +635,7 @@ VIEWS.today = () => {
     </form>
   </section>` : ''}
 
+  ${st.welcomed && backupDue() ? `<div class="card banner backup-banner"><span>🔒</span><span><b>${st.lastBackup ? `It’s been ${plural(daysSince(st.lastBackup), 'day')} since your last backup.` : 'Keep your planner safe.'}</b> Save an encrypted copy to iCloud, Google Drive or OneDrive in case this browser’s data is ever cleared.</span><button class="btn primary" data-act="exportData">Back up now</button></div>` : ''}
   ${isSunday ? `<a class="card banner" href="#/reset"><span>🧺</span><span><b>It’s Sunday.</b> Take ten minutes to close the week: what went well, what can wait, what’s next.</span><span class="go">Start →</span></a>` : ''}
 
   <form data-form="capture" class="capture" autocomplete="off">
@@ -1065,13 +1094,24 @@ VIEWS.settings = () => {
     <label class="switch"><input type="checkbox" data-change="lookToggle" data-key="privateNotifs" ${st.privateNotifs ? 'checked' : ''}><span class="track"><span class="knob"></span></span>Private notifications (hide event names on the lock screen)</label>
   </section>
   <section class="card stack">
-    <h2>Your data</h2>
-    <p class="muted small">Everything lives in this browser on this device (${(used / 1024).toFixed(0)} KB used). Nothing is uploaded anywhere. To move to another phone or laptop, download a backup here and open it there.${vault.key ? ' Backups are encrypted with your passcode.' : ' Tip: set a passcode first so backups are encrypted too.'}</p>
+    <h2>${icon('lock')}Backups</h2>
+    <p class="muted small">Your planner lives in this browser (${(used / 1024).toFixed(0)} KB). Clearing browsing data, or losing the device, would erase it, so keep a backup somewhere safe. Backups are always <b>encrypted</b>${vault.key ? ' with your passcode' : ' with a backup password you choose'}, so the file is unreadable to anyone else, even the cloud service that stores it.</p>
+    <p class="backup-status ${backupDue() ? 'due' : ''}">${st.lastBackup ? `Last backup: <b>${dueLabel(st.lastBackup)}</b>` : 'No backup yet'}${backupDue() ? ' · time for a fresh one' : ' ✓'}</p>
     <div class="row wrap">
-      <button class="btn" data-act="exportData">⬇️ Download ${vault.key ? 'encrypted ' : ''}backup</button>
+      <button class="btn primary" data-act="exportData">${icon('lock')}Back up now</button>
       <label class="btn file">⬆️ Restore from backup<input type="file" accept="application/json,.json" data-change="importData" hidden></label>
-      <button class="btn danger" data-act="resetAll">Erase everything</button>
     </div>
+    <label class="field"><span>Remind me to back up</span>
+      <select data-change="setting" data-key="backupEvery" data-num>${[[3, 'Every 3 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [0, 'Never']].map(([v, l]) => `<option value="${v}" ${st.backupEvery === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <details class="where"><summary>Where should I keep it?</summary>
+      <ul>
+        <li><b>iPhone:</b> tap Back up now, then <i>Save to Files</i> → <i>iCloud Drive</i>.</li>
+        <li><b>Android:</b> tap Back up now, then choose <i>Drive</i> (Google Drive).</li>
+        <li><b>Laptop:</b> save it into your OneDrive, iCloud or Google Drive folder.</li>
+        <li>It also works emailed to yourself: the file is encrypted, so it’s safe anywhere.</li>
+      </ul>
+    </details>
+    <div><button class="btn danger" data-act="resetAll">Erase everything on this device</button></div>
   </section>
   <p class="muted small center">Daybloom is free and open source (MIT). Made with love.</p>`;
 };
@@ -1332,11 +1372,19 @@ const ACT = {
   clearAccent() { S.settings.accent = ''; commit(); },
   removeBg() { S.settings.bg = ''; commit(); },
   async exportData() {
-    const content = vault.key ? await sealData(S, vault.key, vault.salt) : JSON.stringify(S, null, 2);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-    a.download = `daybloom-backup-${today()}${vault.key ? '-encrypted' : ''}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    S.settings.lastBackup = today(); // recorded inside the backup too
+    if (vault.key) { await deliverBackup(await sealData(S, vault.key, vault.salt)); render(); return; }
+    openModal('Create a secure backup', `
+      <p class="muted small">Choose a password for this backup. It encrypts the file, so it’s safe in iCloud, Google Drive, OneDrive or email. You’ll need it to restore.</p>
+      <label class="field"><span>Backup password (at least 6 characters)</span><input type="password" name="p1" autocomplete="new-password" minlength="6" required></label>
+      <label class="field"><span>Type it again</span><input type="password" name="p2" autocomplete="new-password" minlength="6" required></label>
+      <p class="warn-note">⚠️ Without this password the backup can’t be opened by anyone. Tip: set a passcode in Privacy & security and backups will use it automatically.</p>`,
+      async (v, f) => {
+        if (v.p1.length < 6) { f.querySelector('.form-err').textContent = 'Please use at least 6 characters.'; return false; }
+        if (v.p1 !== v.p2) { f.querySelector('.form-err').textContent = 'Those don’t match.'; return false; }
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        await deliverBackup(await sealData(S, await deriveKey(v.p1, salt), salt));
+      }, 'Create backup');
   },
   resetAll() {
     if (!confirm('Erase all of your planner data on this device? This can’t be undone. (Download a backup first if you might want it.)')) return;
@@ -1412,7 +1460,7 @@ const FORMS = {
       card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
     }
   },
-  welcome(f) { S.settings.name = plainText(f.name.value.trim(), 60); S.settings.welcomed = true; commit(); confetti(undefined, 120); },
+  welcome(f) { S.settings.name = plainText(f.name.value.trim(), 60); S.settings.welcomed = true; askPersistentStorage(); commit(); confetti(undefined, 120); },
   capture(f) {
     const p = parseCapture(f.q.value);
     if (!p) return;
@@ -1508,10 +1556,14 @@ const CHANGES = {
       if (file.size > 25e6) throw new Error('too big');
       const text = await file.text(), d = JSON.parse(text);
       if (isSealed(d)) {
-        if (!confirm('Replace everything on this device with this encrypted backup? You’ll need its passcode to open it.')) return;
-        localStorage.setItem(KEY, JSON.stringify(d));
-        vault.key = null; vault.salt = null; vault.locked = true; S = defaults();
-        render(); toast('Enter the passcode for this backup');
+        openModal('Restore a backup', `
+          <p class="muted small">Enter the password (or passcode) this backup was made with. It will replace everything currently on this device.</p>
+          <label class="field"><span>Backup password</span><input type="password" name="pass" autocomplete="current-password" required></label>`,
+          async (v, f) => {
+            try { const { data } = await openSealed(d, v.pass); S = sanitize(data); }
+            catch (e) { f.querySelector('.form-err').textContent = 'That password doesn’t open this backup.'; return false; }
+            lastRoute = null; toast('Backup restored 🌸');
+          }, 'Restore');
         return;
       }
       if (!d || typeof d !== 'object' || !d.settings) throw new Error('Not a Daybloom backup');
@@ -1567,4 +1619,4 @@ if (window.top !== window.self) {
   document.body.innerHTML = '<p style="padding:2rem;font-family:system-ui">For your privacy, Daybloom only opens in its own window.</p>';
 }
 
-if (window.top === window.self) render();
+if (window.top === window.self) { render(); if (S.settings.welcomed) askPersistentStorage(); }
