@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Something for you 💌</title>
+  <meta name="theme-color" content="#2b2350">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="gift.css?v=5">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"><div id="stars"></div><div class="glow"></div></div>
+
+  <!-- Gift maker: open gift.html#make to write your message and get her link -->
+  <section id="maker" class="stage maker" hidden>
+    <div class="maker-card">
+      <h1>Write her gift note 💌</h1>
+      <p class="hint">Your words are stored only inside the link you send her. They’re never saved on a server or in the code.</p>
+      <label>To <input id="mTo" maxlength="40" placeholder="My love"></label>
+      <label>From <input id="mFrom" maxlength="40" placeholder="Your name"></label>
+      <label>Your message <textarea id="mMsg" rows="7" maxlength="900" placeholder="Write something from the heart…"></textarea></label>
+      <div class="row"><button id="mMake" class="btn primary">Make her link</button><button id="mPreview" class="btn" disabled>Preview</button></div>
+      <div id="mOut" class="out" hidden>
+        <p class="hint">Her link (send this in your message or email):</p>
+        <textarea id="mLink" rows="3" readonly></textarea>
+        <button id="mCopy" class="btn">Copy link</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Act 1: the envelope -->
+  <section id="act1" class="stage" hidden>
+    <button class="envelope" id="envelope" aria-label="Open the envelope">
+      <span class="env-back"></span>
+      <span class="letter-peek"></span>
+      <span class="env-front"><span class="to">For <b id="toName">you</b></span></span>
+      <span class="env-flap"></span>
+      <span class="seal">✿</span>
+    </button>
+    <p class="tap">Tap to open</p>
+  </section>
+
+  <!-- Act 2: the letter -->
+  <section id="act2" class="stage" hidden>
+    <article class="letter" id="letter">
+      <p class="dear">Dear <span id="dearName">you</span>,</p>
+      <div id="msg" class="msg"></div>
+      <p class="sign" id="sign"></p>
+      <button class="btn primary next" id="toGift" hidden>Unwrap your gift 🎁</button>
+    </article>
+  </section>
+
+  <!-- Act 3: the gift box -->
+  <section id="act3" class="stage" hidden>
+    <div class="rays" aria-hidden="true"></div>
+    <button class="box" id="box" aria-label="Open the gift box">
+      <span class="lid"><span class="bow"><i></i><i></i></span></span>
+      <span class="base"><span class="ribbon"></span></span>
+    </button>
+    <p class="tap" id="boxTap">Tap the box</p>
+    <div class="reveal" id="reveal" hidden>
+      <svg class="bloom" viewBox="-50 -50 100 100" aria-hidden="true">
+        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(0)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(45)"/>
+        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(90)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(135)"/>
+        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(180)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(225)"/>
+        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(270)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(315)"/>
+        <circle r="11" class="core"/>
+      </svg>
+      <h1>Daybloom</h1>
+      <p class="tagline">Your own planner, made just for you.<br>For your days, your work, and you.</p>
+      <ul class="perks">
+        <li>☀️ Plan your day in one calm place</li>
+        <li>🌱 Habits that forgive a missed day</li>
+        <li>📓 A journal only you can read</li>
+        <li>🔒 Private: it all stays on your device</li>
+      </ul>
+      <a class="btn primary big" id="openApp" href="index.html">Open my planner</a>
+      <p class="install" id="install"></p>
+    </div>
+  </section>
+
+  <div id="fx" class="fx" aria-hidden="true"></div>
+  <script src="gift.js?v=5"></script>
+</body>
+</html>

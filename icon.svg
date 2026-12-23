@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#f8f0ec"/>
+  <g transform="translate(256 256)" fill="#c76b85">
+    <g id="p"><ellipse cx="0" cy="-92" rx="58" ry="86" opacity=".9"/></g>
+    <use href="#p" transform="rotate(72)"/><use href="#p" transform="rotate(144)"/>
+    <use href="#p" transform="rotate(216)"/><use href="#p" transform="rotate(288)"/>
+    <circle r="46" fill="#f3c78a"/>
+  </g>
+</svg>

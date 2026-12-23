@@ -1,0 +1,78 @@
+# 🌸 Daybloom
+
+A gentle, free and open-source planner for your day, your work and you.
+No account, no subscription, no build step: just open it and start. Everything stays on your device.
+
+## What's inside
+
+| Page | What it does |
+|---|---|
+| **Today** | Greeting, quick capture, today's schedule, **Work** and **Home & me** task lists, habits, water, mood, a self-care checklist, money left, current book and focus minutes |
+| **Quick capture** | Type it the way you'd say it, and it files itself: `dentist fri 3pm` → calendar, `work: send deck by tomorrow` → work task, `groceries $42` → money, `2 glasses of water` → water, `read 15 pages` → books, `slept 7 hours` → sleep, `did read` → habit |
+| **Calendar** | Month view, colour-coded by Work / Home / Me, with each day's events and due tasks |
+| **Tasks** | Work, Home and Me lists, priorities (★), due dates, notes, overdue / today / coming up / someday |
+| **Habits** | 14-day check grid and forgiving streaks: every 7 check-ins earn a free missed day (up to 3 saved) |
+| **Journal** | Mood, a few lines, gratitude and sleep per day, plus a history of past entries |
+| **Money** | Monthly budget, what's left (and per day), spending by category, auto-categorised |
+| **Books** | Reading now with progress bars, page logging and a shelf of finished books |
+| **Dreams** | Vision board with photos and a "next step" for each, which can go straight onto the to-do list |
+| **Focus** | Pomodoro timer (25/5, 50/10, 15/3) tied to work tasks, with a weekly chart |
+| **Sunday reset** | Week stats, plus what went well, what can wait, three priorities for next week (optionally added as Monday tasks) and one thing just for you |
+| **Settings** | Name, a self-care list, reminders, budget and currency, backup and restore |
+| **Look & feel** | 8 colour themes (2 dark) or your own accent colour; living backgrounds (a sky that follows the time of day, Aurora, Petals, Cozy rain, Plain, or your own photo); frosted glass panels with transparency and blur sliders; the menu on the left, on the right, as a top bar or as a dock, optionally icons only; Classic, Modern or Rounded type; Cozy or Compact spacing; Motion set to Auto, Full, Gentle or Still |
+| **Little delights** | Page transitions, a flower that blooms as the day gets done, confetti for milestones, water glasses that fill and ripple, a sliding menu highlight, a soft light following the pointer on glass |
+
+Keyboard: press `/` or `n` anywhere to jump to quick capture.
+
+## Use it
+
+**On this computer:** right-click `serve.ps1` → *Run with PowerShell* (or run the command below), then open http://localhost:5173.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File serve.ps1
+```
+
+**On her phone and laptop (recommended):** host the folder for free and open the link on each device:
+
+- **GitHub Pages:** create a public repo, upload these files, then go to *Settings → Pages → Deploy from branch (main)*.
+- **Netlify Drop:** drag this folder onto https://app.netlify.com/drop.
+
+Then, on the phone, choose **Share → Add to Home Screen** (iPhone, Safari) or **⋮ → Install app** (Android, Chrome). It opens full screen and works offline.
+
+## How your data is saved
+
+- Everything she types is saved instantly in her browser's own storage on that device (`localStorage`). There is no server, account or database, and nothing is uploaded.
+- Hosting only delivers the app's files (HTML, CSS, JS). The host never sees her tasks, journal or money.
+- Each device keeps its own copy. To move from phone to laptop: **Settings → Download backup**, then **Restore from backup** on the other device.
+- Clearing the browser's site data, or uninstalling the home-screen app, erases it, so download a backup now and then.
+- The app makes no outside requests at all. Even the fonts are the ones built into her device.
+
+## Security
+
+- **No network access.** A strict Content Security Policy only lets the app load its own files. It cannot contact any server, load outside scripts or fonts, or be embedded in another site. There are no trackers, analytics, ads or accounts.
+- **Optional passcode (Settings → Privacy & security).** It encrypts everything on the device with AES-256-GCM, using a key derived from the passcode (PBKDF2-SHA-256, 600,000 rounds). The passcode is never stored. The planner locks automatically after a chosen idle time, and repeated wrong guesses are slowed down. Backups made while a passcode is set are encrypted too. A forgotten passcode cannot be recovered by anyone.
+- **Untrusted input is cleaned.** Every load and every restored backup is validated field by field, and all text is escaped before display.
+- **Private notifications.** By default, reminders on the lock screen don't show event names.
+- `_headers` adds the same protections as HTTP headers on Netlify and Cloudflare Pages.
+
+## The gift page
+
+`gift.html` is an animated reveal: an envelope, then your letter writing itself, then a gift box that opens into Daybloom.
+
+1. Open `gift.html#make` on your hosted site, write your note and press **Make her link**.
+2. Send her that link. The note lives only in the part after `#`, which browsers never send to the server, so it's never stored on GitHub or anywhere else.
+
+## Make it yours
+
+It's plain HTML, CSS and JavaScript with no dependencies:
+
+- `index.html`: the page shell
+- `styles.css`: themes (CSS variables at the top) and layout
+- `app.js`: data, the quick-capture parser, and one function per page in `VIEWS`
+- `sw.js` and `manifest.webmanifest`: offline support and phone install
+
+Ideas for later: real cloud sync (for example Supabase or Firebase), a shared family calendar, recurring tasks and events, and Google Calendar import.
+
+## License
+
+MIT. Free to use, change and share.
