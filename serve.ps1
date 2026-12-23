@@ -1,4 +1,4 @@
-# Tiny local web server for Daybloom (no installs needed).
+# Tiny local web server for DayPlanner (no installs needed).
 # Usage:  powershell -ExecutionPolicy Bypass -File serve.ps1   then open http://localhost:5173
 param([int]$Port = 5173)
 $root = $PSScriptRoot
@@ -7,7 +7,7 @@ $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://localhost:$Port/")
 $listener.Start()
-Write-Host "Daybloom is running at http://localhost:$Port  (Ctrl+C to stop)"
+Write-Host "DayPlanner is running at http://localhost:$Port  (Ctrl+C to stop)"
 try {
   while ($listener.IsListening) {
     $ctx = $listener.GetContext()

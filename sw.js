@@ -1,8 +1,8 @@
-// Daybloom offline support: keeps a copy of the app's own files so it opens without internet.
+// DayPlanner offline support: keeps a copy of the app's own files so it opens without internet.
 // It only ever touches this site's own files and never sees or stores planner data.
-const CACHE = 'daybloom-v6';
-const FILES = ['./', './index.html', './styles.css?v=6', './app.js?v=6', './icon.svg', './manifest.webmanifest',
-  './gift.html', './gift.css?v=6', './gift.js?v=6'];
+const CACHE = 'dayplanner-v7';
+const FILES = ['./', './index.html', './styles.css?v=7', './app.js?v=7', './icon.svg', './manifest.webmanifest',
+  './gift.html', './gift.css?v=7', './gift.js?v=7'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));

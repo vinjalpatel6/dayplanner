@@ -1,6 +1,6 @@
 {
-  "name": "Daybloom",
-  "short_name": "Daybloom",
+  "name": "DayPlanner",
+  "short_name": "DayPlanner",
   "description": "A gentle, open-source planner for your day, your work and you.",
   "start_url": "./index.html",
   "scope": "./",

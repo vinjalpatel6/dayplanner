@@ -2,4 +2,4 @@
 *.log
 Thumbs.db
 .DS_Store
-daybloom-backup-*.json
+dayplanner-backup-*.json

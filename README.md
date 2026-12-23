@@ -1,4 +1,4 @@
-# 🌸 Daybloom
+# 🌸 DayPlanner
 
 A gentle, free and open-source planner for your day, your work and you.
 No account, no subscription, no build step: just open it and start. Everything stays on your device.
@@ -57,18 +57,18 @@ Then, on the phone, choose **Share → Add to Home Screen** (iPhone, Safari) or 
 
 ## Backups (if browser data is cleared)
 
-The planner lives in the browser, so clearing browsing data or losing the device would erase it. Daybloom guards against that:
+The planner lives in the browser, so clearing browsing data or losing the device would erase it. DayPlanner guards against that:
 
 - **Back up now** (Settings → Backups, or the reminder on Today) creates an **always-encrypted** file, using her passcode or a backup password. On phones it opens the share sheet so she can save straight to iCloud Drive or Google Drive; on laptops it downloads into a folder she can sync with OneDrive or iCloud.
 - A gentle reminder appears when a backup is due (every week by default; adjustable).
 - The app asks the browser to keep its storage persistent so it isn't cleared automatically when space is low.
-- **Restore** on any device: open Daybloom, Settings → Restore from backup, choose the file, enter its password.
+- **Restore** on any device: open DayPlanner, Settings → Restore from backup, choose the file, enter its password.
 
 Because the file is encrypted before it leaves the app, the cloud service storing it only ever sees scrambled data.
 
 ## The gift page
 
-`gift.html` is an animated reveal: an envelope, then your letter writing itself, then a gift box that opens into Daybloom.
+`gift.html` is an animated reveal: an envelope, then your letter writing itself, then a gift box that opens into DayPlanner.
 
 1. Open `gift.html#make` on your hosted site, write your note and press **Make her link**.
 2. Send her that link. The note lives only in the part after `#`, which browsers never send to the server, so it's never stored on GitHub or anywhere else.

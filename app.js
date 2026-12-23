@@ -1,11 +1,13 @@
 'use strict';
 /*
- * Daybloom: a gentle, open-source day planner.
+ * DayPlanner: a gentle, open-source day planner.
  * MIT License. Everything is stored in this browser (localStorage); nothing is sent anywhere.
  */
 
 /* ---------- helpers ---------- */
-const KEY = 'daybloom.v1';
+const KEY = 'dayplanner.v1';
+// Earlier builds were called DayPlanner: move any data saved under the old key.
+try { const old = localStorage.getItem('daybloom.v1'); if (old && !localStorage.getItem(KEY)) localStorage.setItem(KEY, old); localStorage.removeItem('daybloom.v1'); } catch (e) { /* storage unavailable */ }
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -166,14 +168,14 @@ async function deriveKey(pass, salt) {
 async function sealData(data, key, salt) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(data)));
-  return JSON.stringify({ daybloom: 'encrypted', v: 1, kdf: 'PBKDF2-SHA256', rounds: PBKDF2_ROUNDS, salt: b64(salt), iv: b64(iv), data: b64(ct) });
+  return JSON.stringify({ dayplanner: 'encrypted', v: 1, kdf: 'PBKDF2-SHA256', rounds: PBKDF2_ROUNDS, salt: b64(salt), iv: b64(iv), data: b64(ct) });
 }
 async function openSealed(wrapper, pass) {
   const salt = unb64(wrapper.salt), key = await deriveKey(pass, salt);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(wrapper.iv) }, key, unb64(wrapper.data));
   return { data: JSON.parse(new TextDecoder().decode(pt)), key, salt };
 }
-const isSealed = w => w && w.daybloom === 'encrypted' && typeof w.salt === 'string' && typeof w.iv === 'string' && typeof w.data === 'string';
+const isSealed = w => w && (w.dayplanner === 'encrypted' || w.daybloom === 'encrypted') && typeof w.salt === 'string' && typeof w.iv === 'string' && typeof w.data === 'string';
 function storedWrapper() { try { const w = JSON.parse(localStorage.getItem(KEY) || 'null'); return isSealed(w) ? w : null; } catch (e) { return null; } }
 
 function load() {
@@ -258,11 +260,11 @@ const hasData = () => S.tasks.length + S.events.length + S.expenses.length + S.b
 function daysSince(d) { return d ? Math.round((parseYmd(today()) - parseYmd(d)) / 864e5) : Infinity; }
 const backupDue = () => S.settings.backupEvery > 0 && hasData() && daysSince(S.settings.lastBackup) >= S.settings.backupEvery;
 async function deliverBackup(content) {
-  const name = `daybloom-backup-${today()}.json`;
+  const name = `dayplanner-backup-${today()}.json`;
   const file = new File([content], name, { type: 'application/json' });
   const touch = matchMedia('(pointer: coarse)').matches;
   if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Daybloom backup' }); return markBackedUp(); }
+    try { await navigator.share({ files: [file], title: 'DayPlanner backup' }); return markBackedUp(); }
     catch (e) { if (e.name === 'AbortError') return false; /* otherwise fall back to a download */ }
   }
   const a = document.createElement('a');
@@ -275,7 +277,7 @@ function markBackedUp() {
   toast('🔒 Encrypted backup saved. Keep it in iCloud Drive, Google Drive or OneDrive.');
   return true;
 }
-// Ask the browser not to clear Daybloom's storage when space runs low.
+// Ask the browser not to clear DayPlanner's storage when space runs low.
 function askPersistentStorage() { try { navigator.storage?.persist?.(); } catch (e) { /* optional */ } }
 
 /* ---------- quick capture: type it like you'd say it ---------- */
@@ -428,7 +430,7 @@ function notify(title, body, systemText = null) {
 }
 async function systemNotify(title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body, icon: 'icon.svg', badge: 'icon.svg', tag: 'daybloom-' + Date.now() };
+  const opts = { body, icon: 'icon.svg', badge: 'icon.svg', tag: 'dayplanner-' + Date.now() };
   try {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) return await reg.showNotification(title, opts); // needed on Android and installed apps
@@ -485,7 +487,7 @@ function checkReminders() {
     if (diff <= 10 && diff > -1 && !notified.has(key)) {
       notified.add(key);
       const when = diff > 1 ? 'In ' + Math.round(diff) + ' minutes' : 'Now';
-      notify(e.title, `${when} · ${fmtTime(e.time)}`, S.settings.privateNotifs ? ['Daybloom', `${when}: something on your calendar`] : null);
+      notify(e.title, `${when} · ${fmtTime(e.time)}`, S.settings.privateNotifs ? ['DayPlanner', `${when}: something on your calendar`] : null);
     }
   }
 }
@@ -522,7 +524,7 @@ function updateTimerUI() {
   $$('[data-timer]').forEach(el => { el.textContent = s; });
   const ring = $('#timerRing');
   if (ring) ring.style.setProperty('--p', (1 - timer.remaining / timer.total).toFixed(4));
-  document.title = timer.running ? `${s} · ${timer.mode === 'focus' ? 'Focus' : 'Break'} · Daybloom` : 'Daybloom';
+  document.title = timer.running ? `${s} · ${timer.mode === 'focus' ? 'Focus' : 'Break'} · DayPlanner` : 'DayPlanner';
 }
 
 /* ---------- images ---------- */
@@ -1089,7 +1091,7 @@ VIEWS.settings = () => {
   </section>
   <section class="card stack">
     <h2>Reminders</h2>
-    <p class="muted small">A gentle ping 10 minutes before timed events and when a focus session ends. Works while Daybloom is open (in a tab or as a home-screen app).</p>
+    <p class="muted small">A gentle ping 10 minutes before timed events and when a focus session ends. Works while DayPlanner is open (in a tab or as a home-screen app).</p>
     <label class="switch"><input type="checkbox" data-change="reminders" ${st.reminders ? 'checked' : ''}><span class="track"><span class="knob"></span></span>Remind me about events</label>
     <label class="switch"><input type="checkbox" data-change="lookToggle" data-key="privateNotifs" ${st.privateNotifs ? 'checked' : ''}><span class="track"><span class="knob"></span></span>Private notifications (hide event names on the lock screen)</label>
   </section>
@@ -1113,14 +1115,14 @@ VIEWS.settings = () => {
     </details>
     <div><button class="btn danger" data-act="resetAll">Erase everything on this device</button></div>
   </section>
-  <p class="muted small center">Daybloom is free and open source (MIT). Made with love.</p>`;
+  <p class="muted small center">DayPlanner is free and open source (MIT). Made with love.</p>`;
 };
 
 /* ---------- render ---------- */
 function route() { const r = location.hash.replace(/^#\/?/, '') || 'today'; return VIEWS[r] ? r : 'today'; }
 /* Menu: built once, then only the active item and the sliding highlight move. */
 function buildNav() {
-  $('#nav').innerHTML = `<a class="brand" href="#/today" aria-label="Daybloom home"><span class="logo">${flowerSvg(1)}</span><span class="brand-name">Daybloom</span></a>
+  $('#nav').innerHTML = `<a class="brand" href="#/today" aria-label="DayPlanner home"><span class="logo">${flowerSvg(1)}</span><span class="brand-name">DayPlanner</span></a>
   <ul>${NAV.map(([k, l]) => `<li><a href="#/${k}" data-route="${k}" title="${l}">${icon(k, 'ni')}<span class="nl">${l}</span></a></li>`).join('')}<span class="nav-pill" aria-hidden="true"></span></ul>
   <a class="nav-timer" href="#/focus" hidden>${icon('focus')}<span data-timer>${mmss(timer.remaining)}</span></a>`;
 }
@@ -1227,7 +1229,7 @@ function renderLock() {
       </form>
       <button class="link" data-act="forgotPass">Forgot your passcode?</button>
     </section>`;
-  document.title = 'Daybloom';
+  document.title = 'DayPlanner';
   $('#view input')?.focus();
 }
 function render() {
@@ -1566,10 +1568,10 @@ const CHANGES = {
           }, 'Restore');
         return;
       }
-      if (!d || typeof d !== 'object' || !d.settings) throw new Error('Not a Daybloom backup');
+      if (!d || typeof d !== 'object' || !d.settings) throw new Error('Not a DayPlanner backup');
       if (!confirm('Replace everything on this device with this backup?')) return;
       S = sanitize(d); commit(); toast('Backup restored');
-    } catch (e) { toast('That file doesn’t look like a Daybloom backup.'); }
+    } catch (e) { toast('That file doesn’t look like a DayPlanner backup.'); }
     finally { el.value = ''; }
   },
 };
@@ -1616,7 +1618,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 // Refuse to run inside someone else's frame (stops "clickjacking" tricks).
 if (window.top !== window.self) {
-  document.body.innerHTML = '<p style="padding:2rem;font-family:system-ui">For your privacy, Daybloom only opens in its own window.</p>';
+  document.body.innerHTML = '<p style="padding:2rem;font-family:system-ui">For your privacy, DayPlanner only opens in its own window.</p>';
 }
 
 if (window.top === window.self) { render(); if (S.settings.welcomed) askPersistentStorage(); }

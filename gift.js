@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Daybloom gift reveal.
+ * DayPlanner gift reveal.
  * The personal note lives only in the link's "#..." part. Browsers never send that part to the
  * web server, and it is never stored in the code or the repository. All text is inserted as plain
  * text (never as HTML), so a link can't inject anything into the page.
