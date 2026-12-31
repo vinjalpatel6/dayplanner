@@ -128,5 +128,5 @@ window.PLANNER_CONFIG = {
  *  Setup steps are in README.md under "Google Calendar".
  */
 window.PLANNER_GOOGLE = {
-  clientId: '',
+  clientId: '735845405633-ti510b16f21ec9dsna3mc9nv2idnrgif.apps.googleusercontent.com',
 };
