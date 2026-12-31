@@ -878,6 +878,28 @@ function flowerSvg(pct) {
   </svg>`;
 }
 
+// The DayPlanner logo: a playful calendar page with a check mark and a twinkling sparkle.
+let logoN = 0;
+function logoSvg() {
+  const id = 'dpl' + (++logoN);
+  return `<svg class="dp-logo" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".5" stop-color="#ff4f8b"/><stop offset="1" stop-color="#7c5cff"/></linearGradient>
+      <linearGradient id="${id}c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4f8b"/><stop offset="1" stop-color="#7c5cff"/></linearGradient>
+    </defs>
+    <rect width="100" height="100" rx="24" fill="url(#${id}b)"/>
+    <circle cx="20" cy="78" r="3" fill="#fff" opacity=".55"/><circle cx="14" cy="30" r="2" fill="#fff" opacity=".6"/>
+    <g class="page"><g transform="rotate(-8 50 54)">
+      <rect x="25" y="31" width="54" height="50" rx="10" fill="#2a2465" opacity=".18"/>
+      <rect x="23" y="27" width="54" height="50" rx="10" fill="#fff"/>
+      <path d="M33 27h34a10 10 0 0 1 10 10v5H23v-5a10 10 0 0 1 10-10z" fill="#2a2465"/>
+      <rect x="35" y="20" width="6" height="13" rx="3" fill="#ffd166"/><rect x="59" y="20" width="6" height="13" rx="3" fill="#ffd166"/>
+      <path class="tick" d="M37 59l8 8 18-19" fill="none" stroke="url(#${id}c)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g></g>
+    <path class="spark" d="M81 8q2 9 10 11q-8 2-10 11q-2-9-10-11q8-2 10-11z" fill="#ffd166"/>
+  </svg>`;
+}
+
 /* ---------- views ---------- */
 const VIEWS = {};
 
@@ -1566,7 +1588,7 @@ VIEWS.settings = () => {
 function route() { const r = location.hash.replace(/^#\/?/, '') || 'today'; return VIEWS[r] && pageOn(r) ? r : 'today'; }
 /* Menu: built once, then only the active item and the sliding highlight move. */
 function buildNav() {
-  $('#nav').innerHTML = `<a class="brand" href="#/today" aria-label="DayPlanner home"><span class="logo">${flowerSvg(1)}</span><span class="brand-name">DayPlanner</span></a>
+  $('#nav').innerHTML = `<a class="brand" href="#/today" aria-label="DayPlanner home"><span class="logo">${logoSvg()}</span><span class="brand-name">DayPlanner</span></a>
   <ul>${navPages().map(k => `<li><a href="#/${k}" data-route="${k}" title="${esc(pageName(k))}">${icon(k, 'ni')}<span class="nl">${esc(pageName(k))}</span></a></li>`).join('')}<span class="nav-pill" aria-hidden="true"></span></ul>
   <a class="nav-timer" href="#/focus" hidden>${icon('focus')}<span data-timer>${mmss(timer.remaining)}</span></a>`;
 }
@@ -1663,7 +1685,7 @@ function renderLock() {
   lastRoute = null;
   $('#view').innerHTML = `
     <section class="lock card" aria-labelledby="lockTitle">
-      <div class="lock-flower">${flowerSvg(1)}</div>
+      <div class="lock-flower">${logoSvg()}</div>
       <h1 id="lockTitle">Welcome back</h1>
       <p class="muted">Your planner is locked and encrypted.</p>
       <form data-form="unlock" class="stack" autocomplete="off">

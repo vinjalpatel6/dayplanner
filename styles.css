@@ -140,7 +140,8 @@ h2 .ico { width: 1.15rem; height: 1.15rem; color: var(--accent); }
 .view { padding: 2.2rem clamp(1rem, 4vw, 3rem) 5rem; max-width: 1200px; width: 100%; margin: 0 auto; outline: none; }
 .sidebar { z-index: 20; display: flex; flex-direction: column; gap: .9rem; padding: 1.1rem .8rem; border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--shadow); }
 .brand { display: flex; align-items: center; gap: .55rem; text-decoration: none; color: var(--ink); font-family: var(--display); font-size: 1.35rem; font-weight: 600; padding: .2rem .55rem; }
-.logo .flower { width: 30px; height: 30px; animation: spin 40s linear infinite; }
+.logo .dp-logo { width: 32px; height: 32px; display: block; overflow: visible; filter: drop-shadow(0 4px 10px rgba(255, 79, 139, .35)); transition: transform .4s var(--spring, ease); }
+.brand:hover .dp-logo { transform: rotate(-6deg) scale(1.08); }
 .sidebar ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; position: relative; }
 .sidebar li a { position: relative; z-index: 1; display: flex; align-items: center; gap: .75rem; padding: .6rem .8rem; border-radius: 15px; color: var(--ink); text-decoration: none; font-size: .94rem; font-weight: 500; transition: color .3s, background .2s, transform .25s var(--spring); white-space: nowrap; }
 .sidebar li a:hover { background: var(--accent-soft); }
@@ -526,7 +527,7 @@ dialog .row.wrap .field { flex: 1; }
 @keyframes dialogIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 
 /* ---------- motion preferences ---------- */
-[data-motion="gentle"] .rays, [data-motion="gentle"] .shooting, [data-motion="gentle"] .logo .flower { animation: none; }
+[data-motion="gentle"] .rays, [data-motion="gentle"] .shooting, [data-motion="gentle"] .dp-logo .spark, [data-motion="gentle"] .dp-logo .page { animation: none; }
 [data-motion="gentle"] .enter > :not(.grid), [data-motion="gentle"] .enter > .grid > * { animation-name: fadeIn; }
 [data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation: none !important; transition: none !important; }
 [data-motion="off"] .cloud { transform: translateX(calc(var(--delay) * -0.4vw)); }
@@ -637,3 +638,11 @@ body.is-locked .view { min-height: 100vh; display: grid; place-items: center; pa
 .g-status { white-space: nowrap; }
 .g-connect { font-size: .88rem; }
 .chip.g-sync { font-size: .8rem; padding: .3rem .7rem; }
+
+/* ---------- logo ---------- */
+.dp-logo .spark { transform-box: fill-box; transform-origin: center; animation: dpTwinkle 2.8s ease-in-out infinite; }
+.dp-logo .page { transform-box: view-box; transform-origin: 50% 60%; animation: dpBob 5s ease-in-out infinite; }
+.lock-flower .dp-logo { width: 84px; height: 84px; filter: drop-shadow(0 12px 28px rgba(255, 79, 139, .35)); }
+@keyframes dpTwinkle { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(.55) rotate(45deg); opacity: .75; } }
+@keyframes dpBob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .dp-logo .spark, .dp-logo .page { animation: none; } }

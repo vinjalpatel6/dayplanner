@@ -9,7 +9,7 @@
   <title>Something for you 💌</title>
   <meta name="theme-color" content="#2b2350">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="gift.css?v=10">
+  <link rel="stylesheet" href="gift.css?v=11">
 </head>
 <body>
   <div class="sky" aria-hidden="true"><div id="stars"></div><div class="glow"></div></div>
@@ -68,12 +68,21 @@
     </button>
     <p class="tap" id="boxTap">Tap the box</p>
     <div class="reveal" id="reveal" hidden>
-      <svg class="bloom" viewBox="-50 -50 100 100" aria-hidden="true">
-        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(0)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(45)"/>
-        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(90)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(135)"/>
-        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(180)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(225)"/>
-        <ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(270)"/><ellipse cx="0" cy="-22" rx="11" ry="20" transform="rotate(315)"/>
-        <circle r="11" class="core"/>
+      <svg class="gift-logo" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="glb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".5" stop-color="#ff4f8b"/><stop offset="1" stop-color="#7c5cff"/></linearGradient>
+          <linearGradient id="glc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4f8b"/><stop offset="1" stop-color="#7c5cff"/></linearGradient>
+        </defs>
+        <rect width="100" height="100" rx="24" fill="url(#glb)"/>
+        <circle cx="20" cy="78" r="3" fill="#fff" opacity=".55"/><circle cx="14" cy="30" r="2" fill="#fff" opacity=".6"/>
+        <g transform="rotate(-8 50 54)">
+          <rect x="25" y="31" width="54" height="50" rx="10" fill="#2a2465" opacity=".18"/>
+          <rect x="23" y="27" width="54" height="50" rx="10" fill="#fff"/>
+          <path d="M33 27h34a10 10 0 0 1 10 10v5H23v-5a10 10 0 0 1 10-10z" fill="#2a2465"/>
+          <rect x="35" y="20" width="6" height="13" rx="3" fill="#ffd166"/><rect x="59" y="20" width="6" height="13" rx="3" fill="#ffd166"/>
+          <path class="tick" pathLength="1" d="M37 59l8 8 18-19" fill="none" stroke="url(#glc)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <path class="spark" d="M81 8q2 9 10 11q-8 2-10 11q-2-9-10-11q8-2 10-11z" fill="#ffd166"/>
       </svg>
       <h1>DayPlanner</h1>
       <p class="tagline" id="tagline">Your own planner, made just for you.<br>For your days, your work, and you.</p>
@@ -117,6 +126,6 @@
   </section>
 
   <div id="fx" class="fx" aria-hidden="true"></div>
-  <script src="gift.js?v=10"></script>
+  <script src="gift.js?v=11"></script>
 </body>
 </html>

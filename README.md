@@ -1,4 +1,4 @@
-# 🌸 DayPlanner
+# ✅ DayPlanner
 
 A gentle, free and open-source planner, made to be given as a gift.
 

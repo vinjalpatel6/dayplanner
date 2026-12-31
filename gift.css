@@ -168,3 +168,12 @@ body.work .work-only { display: grid; }
 .more ul, .more ol { padding-left: 1.2rem; margin: .4rem 0; display: grid; gap: .35rem; }
 .more p { margin: .4rem 0; }
 .more .small { font-size: .82rem; opacity: .8; margin-bottom: .8rem; }
+
+/* ---------- logo in the reveal ---------- */
+.gift-logo { width: 112px; height: 112px; overflow: visible; filter: drop-shadow(0 14px 30px rgba(255, 79, 139, .45)); animation: logoPop .9s var(--spring) both; }
+.gift-logo .tick { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tickDraw .6s var(--ease) .7s forwards; }
+.gift-logo .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 2.8s ease-in-out 1.2s infinite; }
+@keyframes logoPop { 0% { transform: scale(.2) rotate(-25deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes tickDraw { to { stroke-dashoffset: 0; } }
+@keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.55) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { .gift-logo, .gift-logo .spark { animation: none; } .gift-logo .tick { animation: none; stroke-dashoffset: 0; } }
