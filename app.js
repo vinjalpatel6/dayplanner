@@ -82,25 +82,89 @@ const ICON_PATHS = {
   chevL: '<path d="m14.5 6-6 6 6 6"/>', chevR: '<path d="m9.5 6 6 6-6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  guide: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5Z"/><path d="M12 6.5v13"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>',
 };
 const icon = (k, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k] || ''}</svg>`;
 const SCENES = { sky: 'Living sky', aurora: 'Aurora', petals: 'Petals', rain: 'Cozy rain', plain: 'Plain' };
 
+/* ---------- editions & the settings file (planner.config.js) ----------
+   The owner edits planner.config.js; every value is validated here, so a typo falls back to
+   the built-in defaults instead of breaking the app. Each person's own choices are kept
+   unless the owner changes that same setting (see syncConfig). */
+const ALL_PAGES = ['today', 'calendar', 'tasks', 'habits', 'journal', 'money', 'books', 'goals', 'focus', 'reset'];
+const PAGE_DEFAULT = { today: 'Today', calendar: 'Calendar', tasks: 'Tasks', habits: 'Habits', journal: 'Journal', money: 'Money', books: 'Books', goals: 'Goals', focus: 'Focus', reset: 'Weekly reset', guide: 'Guide', settings: 'Settings' };
+const ALL_CARDS = ['plan', 'mood', 'work', 'life', 'habits', 'tracker', 'care', 'money', 'reading', 'focus'];
+const CARD_NAMES = { plan: 'Today’s plan', mood: 'How are you?', work: 'Work tasks', life: 'Other tasks', habits: 'Habits', tracker: 'Daily counter', care: 'Checklist', money: 'Money left', reading: 'Reading', focus: 'Focus minutes' };
+const DEFAULT_TRACKER = { name: 'Water', emoji: '💧', unit: 'glass', units: 'glasses', goal: 8, kind: 'goal', style: 'glass', color: '#5b9bd5' };
+const TRACKER_PRESETS = [
+  DEFAULT_TRACKER,
+  { name: 'Coffee', emoji: '☕', unit: 'cup', units: 'cups', goal: 3, kind: 'limit', style: 'glass', color: '#8b5a3c' },
+  { name: 'Tea', emoji: '🍵', unit: 'cup', units: 'cups', goal: 4, kind: 'goal', style: 'glass', color: '#8fae5d' },
+  { name: 'Walks', emoji: '🚶', unit: 'walk', units: 'walks', goal: 3, kind: 'goal', style: 'emoji', color: '#5b9bd5' },
+  { name: 'Stretch breaks', emoji: '🧘', unit: 'break', units: 'breaks', goal: 4, kind: 'goal', style: 'emoji', color: '#5b9bd5' },
+  { name: 'Fruit & veg', emoji: '🥦', unit: 'portion', units: 'portions', goal: 5, kind: 'goal', style: 'emoji', color: '#5b9bd5' },
+];
+// Short labels: no characters that could start HTML or break out of an attribute.
+const safe = (v, n) => (typeof v === 'string' ? v.slice(0, n).replace(/[<>"`\\]/g, '').trim() : '');
+const safeList = (v, max, n) => (Array.isArray(v) ? v : []).map(x => safe(x, n)).filter(Boolean).slice(0, max);
+const BUILTIN = {
+  label: 'Personal', theme: 'blossom', scene: 'sky', pages: ALL_PAGES, pageNames: { goals: 'Dreams', reset: 'Sunday reset' },
+  areas: { ...AREAS }, todayCards: ALL_CARDS, tracker: DEFAULT_TRACKER, reviewDay: 0, careTitle: 'Take care of you',
+  care: ['Eat a real lunch', 'Step outside for 10 minutes', 'Stretch for 5 minutes', 'Text someone I love', 'Phone down by 10pm'],
+  habits: [['🧘', 'Move my body'], ['📖', 'Read'], ['💊', 'Vitamins'], ['🧴', 'Skincare']],
+  categories: [...CATS], hints: ['dentist fri 3pm', 'work: send the deck by tomorrow', 'groceries $42', '2 glasses of water', 'read 15 pages', 'call mom sunday'],
+  lines: [...LINES], welcome: 'This is your space for the day, your work and you. Everything stays on this device.',
+};
+const FIELD = {
+  label: (v, d) => safe(v, 24) || d,
+  theme: (v, d) => (Object.keys(THEMES).includes(v) ? v : d),
+  scene: (v, d) => (Object.keys(SCENES).includes(v) ? v : d),
+  pages: (v, d) => { const a = [...new Set((Array.isArray(v) ? v : []).filter(p => ALL_PAGES.includes(p)))]; if (!a.length) return [...d]; if (!a.includes('today')) a.unshift('today'); return a; },
+  pageNames: (v, d) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k in PAGE_DEFAULT).map(([k, x]) => [k, safe(x, 24)]).filter(([, x]) => x)) : { ...d }),
+  areas: (v, d) => { v = v && typeof v === 'object' ? v : {}; return { work: safe(v.work, 20) || d.work, home: safe(v.home, 20) || d.home, personal: safe(v.personal, 20) || d.personal }; },
+  todayCards: (v, d) => (Array.isArray(v) ? [...new Set(v.filter(c => ALL_CARDS.includes(c)))] : [...d]),
+  tracker: (v, d) => {
+    const t = v && typeof v === 'object' ? v : {};
+    const n = Number(t.goal);
+    return { name: safe(t.name, 20) || d.name, emoji: safe(t.emoji, 8) || d.emoji, unit: safe(t.unit, 16) || d.unit, units: safe(t.units, 16) || safe(t.unit, 16) || d.units,
+      goal: Number.isFinite(n) ? Math.min(30, Math.max(1, Math.round(n))) : d.goal, kind: ['goal', 'limit'].includes(t.kind) ? t.kind : d.kind,
+      style: ['glass', 'emoji'].includes(t.style) ? t.style : d.style, color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : d.color };
+  },
+  reviewDay: (v, d) => (Number.isInteger(v) && v >= 0 && v <= 6 ? v : d),
+  careTitle: (v, d) => safe(v, 40) || d,
+  care: (v, d) => (Array.isArray(v) ? safeList(v, 20, 120) : [...d]),
+  habits: (v, d) => (Array.isArray(v) ? v.filter(Array.isArray).map(h => [safe(h[0], 8) || '🌸', safe(h[1], 80)]).filter(h => h[1]).slice(0, 20) : d.map(h => [...h])),
+  categories: (v, d) => { const a = safeList(v, 30, 24); if (!a.length) return [...d]; if (!a.includes('Other')) a.push('Other'); return a; },
+  hints: (v, d) => (Array.isArray(v) ? safeList(v, 8, 60) : [...d]),
+  lines: (v, d) => { const a = safeList(v, 100, 160); return a.length ? a : [...d]; },
+  welcome: (v, d) => safe(v, 300) || d,
+};
+function normEdition(e, d = BUILTIN) { e = e && typeof e === 'object' ? e : {}; const out = {}; for (const k in FIELD) out[k] = FIELD[k](e[k], d[k]); return out; }
+const EDITIONS = (() => {
+  const cfg = window.PLANNER_CONFIG && typeof window.PLANNER_CONFIG === 'object' ? window.PLANNER_CONFIG : {}, out = {};
+  for (const [k, v] of Object.entries(cfg)) if (/^[a-z][a-z0-9]{1,19}$/.test(k)) { try { out[k] = normEdition(v); } catch (e) { /* skip a broken edition */ } }
+  if (!out.personal) out.personal = normEdition({});
+  return out;
+})();
+// A gift link can open the planner as a given edition: index.html?edition=work
+// If the settings file failed to load (for example a typo), planners keep their current setup untouched.
+const CONFIG_OK = !!(window.PLANNER_CONFIG && typeof window.PLANNER_CONFIG === 'object');
+const START_EDITION = (() => { const e = new URLSearchParams(location.search).get('edition'); return e && EDITIONS[e] ? e : null; })();
+// Settings the owner's file keeps in step (each person's planner stores its own copy).
+const SYNC = ['theme', 'scene', 'pages', 'pageNames', 'areas', 'todayCards', 'tracker', 'reviewDay', 'careTitle', 'care', 'categories', 'hints', 'lines', 'welcome'];
+
 /* ---------- state ---------- */
-function defaults() {
+function defaults(edition = START_EDITION || 'personal') {
+  const ed = EDITIONS[edition] || EDITIONS.personal;
+  const fromEd = Object.fromEntries(SYNC.filter(k => k !== 'care').map(k => [k, structuredClone(ed[k])]));
   return {
     version: 1,
-    settings: { name: '', welcomed: false, theme: 'blossom', accent: '', bg: '', waterGoal: 8, budget: 2000, currency: '$', reminders: false, privateNotifs: true, autoLock: 10, backupEvery: 7, lastBackup: null, focusMin: 25, breakMin: 5,
-      scene: 'sky', glass: true, glassAlpha: 62, glassBlur: 22, menu: 'left', menuCompact: false, motion: 'auto', font: 'classic', density: 'cozy' },
+    settings: { name: '', welcomed: false, edition: EDITIONS[edition] ? edition : 'personal', cfgSnap: '', accent: '', bg: '', budget: 2000, currency: '$', reminders: false, privateNotifs: true, autoLock: 10, backupEvery: 7, lastBackup: null, focusMin: 25, breakMin: 5,
+      glass: true, glassAlpha: 62, glassBlur: 22, menu: 'left', menuCompact: false, motion: 'auto', font: 'classic', density: 'cozy', ...fromEd },
     tasks: [], events: [], expenses: [], books: [], goals: [], resets: {}, days: {},
-    habits: [
-      { id: uid(), name: 'Move my body', icon: '🧘', log: {} },
-      { id: uid(), name: 'Read', icon: '📖', log: {} },
-      { id: uid(), name: 'Vitamins', icon: '💊', log: {} },
-      { id: uid(), name: 'Skincare', icon: '🧴', log: {} },
-    ],
-    care: ['Eat a real lunch', 'Step outside for 10 minutes', 'Stretch for 5 minutes', 'Text someone I love', 'Phone down by 10pm']
-      .map(text => ({ id: uid(), text })),
+    habits: ed.habits.map(([icon, name]) => ({ id: uid(), name, icon, log: {} })),
+    care: ed.care.map(text => ({ id: uid(), text })),
   };
 }
 /* ---------- validation: every load and import goes through here ----------
@@ -129,11 +193,16 @@ function sanitize(input) {
     version: 1,
     settings: {
       name: plainText(s.name, 60), welcomed: !!s.welcomed,
-      theme: okEnum(s.theme, Object.keys(THEMES), b.theme), accent: RE.hex.test(s.accent) ? s.accent : '', bg: okImg(s.bg),
-      waterGoal: okNum(s.waterGoal, 1, 20, b.waterGoal), budget: okNum(s.budget, 0, 1e9, b.budget), currency: plainText(s.currency, 3) || '$',
+      accent: RE.hex.test(s.accent) ? s.accent : '', bg: okImg(s.bg),
+      // keep the planner's edition even if the settings file is briefly broken, so nobody is switched by a typo
+      edition: typeof s.edition === 'string' && /^[a-z][a-z0-9]{1,19}$/.test(s.edition) ? s.edition : b.edition, cfgSnap: str(s.cfgSnap, 60000),
+      ...Object.fromEntries(SYNC.filter(k => k !== 'care').map(k => [k, FIELD[k](s[k], b[k])])),
+      // planners made before the counter was customisable kept a water goal
+      ...(s.tracker === undefined && s.waterGoal ? { tracker: { ...b.tracker, goal: okNum(s.waterGoal, 1, 30, b.tracker.goal) } } : {}),
+      budget: okNum(s.budget, 0, 1e9, b.budget), currency: plainText(s.currency, 3) || '$',
       reminders: !!s.reminders, privateNotifs: s.privateNotifs === undefined ? b.privateNotifs : !!s.privateNotifs,
       focusMin: okNum(s.focusMin, 5, 120, b.focusMin), breakMin: okNum(s.breakMin, 1, 60, b.breakMin),
-      scene: okEnum(s.scene, Object.keys(SCENES), b.scene), glass: s.glass === undefined ? b.glass : !!s.glass,
+      glass: s.glass === undefined ? b.glass : !!s.glass,
       glassAlpha: okNum(s.glassAlpha, 15, 100, b.glassAlpha), glassBlur: okNum(s.glassBlur, 0, 40, b.glassBlur),
       menu: okEnum(s.menu, ['left', 'right', 'top', 'bottom'], b.menu), menuCompact: !!s.menuCompact,
       motion: okEnum(s.motion, ['auto', 'full', 'gentle', 'off'], b.motion), font: okEnum(s.font, ['classic', 'modern', 'rounded'], b.font),
@@ -142,7 +211,7 @@ function sanitize(input) {
     },
     tasks: arr(d.tasks).map(obj).map(x => ({ id: okId(x.id), title: str(x.title, 300) || 'Untitled', area: area(x.area), due: okDate(x.due), star: !!x.star, done: !!x.done, doneAt: okDate(x.doneAt), notes: str(x.notes, 5000), created: okNum(x.created, 0, 1e14, Date.now()) })),
     events: arr(d.events).map(obj).map(e => ({ id: okId(e.id), title: str(e.title, 300) || 'Event', date: okDate(e.date) || today(), time: okTime(e.time), area: area(e.area), notes: str(e.notes, 5000) })),
-    expenses: arr(d.expenses).map(obj).map(e => ({ id: okId(e.id), amount: okNum(e.amount, 0, 1e9, 0), desc: str(e.desc, 200) || 'Expense', cat: okEnum(e.cat, CATS, 'Other'), date: okDate(e.date) || today() })),
+    expenses: arr(d.expenses).map(obj).map(e => ({ id: okId(e.id), amount: okNum(e.amount, 0, 1e9, 0), desc: str(e.desc, 200) || 'Expense', cat: safe(e.cat, 24) || 'Other', date: okDate(e.date) || today() })),
     books: arr(d.books).map(obj).map(x => ({ id: okId(x.id), title: str(x.title, 200) || 'Book', author: str(x.author, 200), pages: okNum(x.pages, 0, 1e5, 0), read: okNum(x.read, 0, 1e5, 0), log: log(x.log), started: okDate(x.started), finished: okDate(x.finished) })),
     goals: arr(d.goals).map(obj).map(g => ({ id: okId(g.id), title: str(g.title, 200) || 'Dream', next: str(g.next, 300), img: okImg(g.img), done: !!g.done, created: okDate(g.created) })),
     resets: Object.fromEntries(datedEntries(d.resets).map(([k, v]) => { v = obj(v); return [k, { wins: str(v.wins, 3000), wait: str(v.wait, 3000), next: arr(v.next).slice(0, 3).map(x => str(x, 200)), me: str(v.me, 300), saved: okDate(v.saved) }]; })),
@@ -188,6 +257,45 @@ function load() {
   } catch (e) { console.error('Could not load saved data', e); return defaults(); }
 }
 let S = load();
+
+/* Keep a planner in step with planner.config.js. A snapshot of what the file said last time is
+   stored with the planner; only settings the owner has changed since then are applied, so each
+   person's own customisations survive. A planner that has never synced keeps its look and list. */
+function syncConfig({ keepOwn = false } = {}) {
+  const st = S.settings, ed = EDITIONS[st.edition];
+  if (!CONFIG_OK || !ed) return false; // settings file missing or broken: change nothing
+  let snap; try { snap = JSON.parse(st.cfgSnap || 'null'); } catch (e) { snap = null; }
+  const fresh = !snap || typeof snap !== 'object'; if (fresh) snap = {};
+  let changed = false;
+  for (const k of SYNC) {
+    const v = JSON.stringify(ed[k]);
+    if (snap[k] === v) continue;
+    snap[k] = v; changed = true;
+    if (fresh && keepOwn && ['theme', 'scene', 'care'].includes(k)) continue;
+    if (k === 'care') { const old = new Map(S.care.map(c => [c.text, c.id])); S.care = ed.care.map(text => ({ id: old.get(text) || uid(), text })); }
+    else st[k] = structuredClone(ed[k]);
+  }
+  if (changed) st.cfgSnap = JSON.stringify(snap);
+  return changed;
+}
+const syncedFor = new WeakSet();
+function ensureSynced() {
+  if (vault.locked || syncedFor.has(S)) return;
+  syncedFor.add(S);
+  if (syncConfig({ keepOwn: S.settings.welcomed })) save();
+}
+// Shared lists follow the planner's own settings.
+function applyLabels() {
+  const st = S.settings;
+  Object.assign(AREAS, st.areas);
+  CATS.splice(0, CATS.length, ...st.categories);
+  LINES.splice(0, LINES.length, ...st.lines);
+}
+const pageName = k => S.settings.pageNames[k] || PAGE_DEFAULT[k];
+const pageOn = k => k === 'guide' || k === 'settings' || S.settings.pages.includes(k);
+const navPages = () => [...S.settings.pages, 'guide', 'settings'];
+const cardOn = k => S.settings.todayCards.includes(k) && ({ money: 'money', reading: 'books', habits: 'habits', focus: 'focus' }[k] ? pageOn({ money: 'money', reading: 'books', habits: 'habits', focus: 'focus' }[k]) : true);
+
 function save() {
   if (vault.locked) return false; // never overwrite encrypted data with the placeholder
   try {
@@ -322,29 +430,54 @@ function nearestDate(month, day) {
   if (d < t) d = new Date(t.getFullYear() + 1, month, day);
   return ymd(d);
 }
-const WORDS_WORK = /\b(meeting|email|e-mail|client|deck|slides|report|boss|manager|presentation|invoice|standup|stand-up|project|deadline|office|proposal|review|spreadsheet|zoom|teams|call with|1:1|one on one|interview|payroll|timesheet)\b/i;
+const WORDS_WORK = /\b(meeting|email|e-mail|client|vendor|supplier|contract|budget|forecast|quarter|q[1-4]|kpi|okrs?|sprint|ticket|jira|demo|stakeholder|customer|sales|follow ?up|onboarding|agenda|minutes|status update|deck|slides|report|boss|manager|presentation|invoice|standup|stand-up|project|deadline|office|proposal|review|spreadsheet|zoom|teams|call with|1:1|one on one|interview|payroll|timesheet)\b/i;
 const WORDS_HOME = /\b(groceries|grocery|laundry|clean|dishes|vacuum|kids?|school|daycare|vet|dog|cat|plumber|bills?|rent|mortgage|garden|cook|dinner|lunches|pick ?up|drop ?off|trash|repair|mom|dad|family)\b/i;
-const guessArea = s => WORDS_WORK.test(s) ? 'work' : WORDS_HOME.test(s) ? 'home' : 'personal';
+const guessArea = s => WORDS_WORK.test(s) ? 'work' : WORDS_HOME.test(s) ? 'home' : S.settings.edition === 'personal' ? 'personal' : 'work';
 function guessCat(s) {
   const map = [
     [/grocer|market|costco|trader|aldi|walmart|target|food/i, 'Groceries'], [/coffee|lunch|dinner|restaurant|cafe|takeout|pizza|sushi|starbucks|brunch/i, 'Eating out'],
     [/gas|fuel|uber|lyft|parking|train|bus|toll|car/i, 'Transport'], [/doctor|dentist|pharmacy|meds|gym|yoga|therapy/i, 'Health'],
     [/hair|nails|salon|makeup|skincare|spa/i, 'Beauty'], [/kid|school|daycare|toy|diaper/i, 'Kids'], [/rent|electric|water bill|internet|phone|insurance|bill|netflix|spotify|subscription/i, 'Bills'],
     [/gift|present|birthday/i, 'Gifts'], [/movie|concert|book|game|fun|trip/i, 'Fun'], [/ikea|furniture|home|decor|clean/i, 'Home'], [/office|work|supplies/i, 'Work'],
+    // work-style categories (used when the planner has them)
+    [/meal|lunch|dinner|coffee|restaurant|cafe/i, 'Meals'], [/flight|hotel|uber|lyft|taxi|train|parking|mileage|travel/i, 'Travel'],
+    [/software|license|licence|subscription|saas|app/i, 'Software'], [/course|training|conference|workshop|book/i, 'Training'], [/office|supplies|paper|printer|desk/i, 'Supplies'],
   ];
-  for (const [re, c] of map) if (re.test(s)) return c;
+  for (const [re, c] of map) if (re.test(s) && CATS.includes(c)) return c;
   return 'Other';
+}
+const aOrAn = w => (/^[aeiou]/i.test(w) ? "an " : "a ") + esc(w.toLowerCase());
+const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Example phrases follow the person's own counter (switch coffee → tea and "coffee +1" becomes "tea +1").
+function liveHints() {
+  const st = S.settings, base = (EDITIONS[st.edition] || {}).tracker, tr = st.tracker;
+  if (!base || base.name.toLowerCase() === tr.name.toLowerCase()) return st.hints;
+  const re = new RegExp(`\\b${escRe(base.name)}\\b`, 'i'), units = new RegExp(`\\b${escRe(base.units)}\\b`, 'i');
+  return st.hints.map(h => (re.test(h) ? h.replace(re, tr.name.toLowerCase()).replace(units, tr.units) : h));
+}
+// The daily counter: "2 glasses of water", "a coffee", "coffee +1", "tea 2"
+function trackerMatch(s) {
+  const tr = S.settings.tracker, nm = escRe(tr.name.toLowerCase());
+  const units = [escRe(tr.unit), escRe(tr.units), 'glass(?:es)?', 'cups?', 'mugs?', 'bottles?', 'shots?'].join('|');
+  const m = s.match(new RegExp(`^(?:drank\\s+|had\\s+)?(\\d+|an?|one)\\s*(?:(?:${units})\\s*(?:of\\s+)?)?${nm}(?:e?s)?$`, 'i'))
+    || s.match(new RegExp(`^${nm}(?:e?s)?\\s*(?:\\+\\s*|\\s)(\\d+)$`, 'i'));
+  if (!m) return null;
+  return { type: 'water', n: /^\d+$/.test(m[1]) ? Math.min(30, +m[1]) : 1 };
 }
 function parseCapture(raw) {
   let s = raw.trim();
   if (!s) return null;
   let area = null, m;
-  if ((m = s.match(/^(work|home|me|personal)\s*:\s*/i)) || (m = s.match(/\s#(work|home|me|personal)\b/i))) {
-    area = m[1].toLowerCase(); if (area === 'me') area = 'personal';
+  // "work: …" or "#home" picks an area; the planner's own area names work too
+  const words = { work: 'work', home: 'home', me: 'personal', personal: 'personal' };
+  for (const [k, v] of Object.entries(AREAS)) words[v.toLowerCase()] = k;
+  const alt = Object.keys(words).map(escRe).join('|');
+  if ((m = s.match(new RegExp(`^(${alt})\\s*:\\s*`, 'i'))) || (m = s.match(new RegExp(`\\s#(${alt})\\b`, 'i')))) {
+    area = words[m[1].toLowerCase()];
     s = s.replace(m[0], ' ').trim();
   }
-  if ((m = s.match(/^(?:drank\s+|had\s+)?(\d+|a|one)\s*(?:glass(?:es)?|cups?|bottles?)\s*(?:of\s+)?water$/i)) || (m = s.match(/^water\s*\+?\s*(\d+)$/i)))
-    return { type: 'water', n: /^\d+$/.test(m[1]) ? +m[1] : 1 };
+  const tracked = trackerMatch(s);
+  if (tracked) return tracked;
   if ((m = s.match(/^read\s+(\d+)\s*(?:pages?|pgs?|p)\b/i))) return { type: 'read', n: +m[1] };
   if ((m = s.match(/^slept\s+(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)?$/i))) return { type: 'sleep', h: +m[1] };
   const cur = (S.settings.currency || '$').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -369,7 +502,7 @@ function describeCapture(p) {
     case 'task': return `→ To do · ${AREAS[p.area]}${p.due ? ' · ' + dueLabel(p.due) : ''}`;
     case 'event': return `→ Calendar · ${dueLabel(p.date)} at ${fmtTime(p.time)}`;
     case 'expense': return `→ Money · ${money(p.amount)} · ${p.cat}`;
-    case 'water': return `→ Water · +${p.n}`;
+    case 'water': return `→ ${S.settings.tracker.name} · +${p.n}`;
     case 'read': return currentBook() ? `→ Books · ${p.n} pages of ${currentBook().title}` : '→ Books · add a book first';
     case 'sleep': return `→ Sleep · ${p.h} h`;
     case 'habit': return `→ Habits · ${p.habit.name} ✓`;
@@ -382,7 +515,7 @@ function applyCapture(p) {
     case 'task': S.tasks.push({ id: uid(), title: p.title, area: p.area, due: p.due, star: false, done: false, created: Date.now() }); return `Added to To do (${AREAS[p.area]})`;
     case 'event': S.events.push({ id: uid(), title: p.title, date: p.date, time: p.time, area: p.area }); return `On the calendar: ${dueLabel(p.date)} at ${fmtTime(p.time)}`;
     case 'expense': S.expenses.push({ id: uid(), amount: p.amount, desc: p.desc, cat: p.cat, date: t }); return `${money(p.amount)} · ${p.cat}. ${money(S.settings.budget - monthSpent(t.slice(0, 7)))} left this month`;
-    case 'water': { const d = dayRec(t); d.water = (d.water || 0) + p.n; return `💧 ${d.water} of ${S.settings.waterGoal} glasses today`; }
+    case 'water': { const d = dayRec(t), tr = S.settings.tracker; d.water = (d.water || 0) + p.n; return `${tr.emoji} ${d.water} of ${tr.goal}${tr.kind === 'limit' ? ' max' : ''} ${d.water === 1 ? tr.unit : tr.units} today`; }
     case 'read': { const b = currentBook(); if (!b) { ui.undo = null; return 'Add a book on the Books page first.'; } return logPages(b, p.n); }
     case 'sleep': dayRec(t).sleep = p.h; return `Sleep logged: ${p.h} h`;
     case 'habit': p.habit.log[t] = true; return `${p.habit.icon} ${p.habit.name}: done for today`;
@@ -579,11 +712,14 @@ function dayProgress(t) {
   const rec = S.days[t] || {};
   const tasks = S.tasks.filter(x => (x.due && x.due <= t && !x.done) || x.doneAt === t);
   const tDone = tasks.filter(x => x.done).length;
-  const hDone = S.habits.filter(h => h.log[t]).length;
-  const cDone = (rec.care || []).filter(id => S.care.some(c => c.id === id)).length;
-  const goal = S.settings.waterGoal || 8, water = Math.min(goal, rec.water || 0);
-  const done = tDone + hDone + cDone + water / goal * 2 + (rec.mood != null ? 1 : 0);
-  const total = tasks.length + S.habits.length + S.care.length + 2 + 1;
+  // Only what this planner actually shows counts towards the flower.
+  const habits = pageOn('habits') ? S.habits : [], care = cardOn('care') ? S.care : [];
+  const tr = S.settings.tracker, counts = cardOn('tracker') && tr.kind === 'goal', mood = cardOn('mood');
+  const hDone = habits.filter(h => h.log[t]).length;
+  const cDone = (rec.care || []).filter(id => care.some(c => c.id === id)).length;
+  const water = Math.min(tr.goal, rec.water || 0);
+  const done = tDone + hDone + cDone + (counts ? water / tr.goal * 2 : 0) + (mood && rec.mood != null ? 1 : 0);
+  const total = tasks.length + habits.length + care.length + (counts ? 2 : 0) + (mood ? 1 : 0);
   return { pct: total ? Math.min(1, done / total) : 0, done: Math.round(done), total };
 }
 function flowerSvg(pct) {
@@ -611,7 +747,86 @@ VIEWS.today = () => {
   const careDone = rec.care || [];
   const left = st.budget - monthSpent(t.slice(0, 7));
   const book = currentBook();
-  const isSunday = parseYmd(t).getDay() === 0;
+  const reviewDay = pageOn('reset') && parseYmd(t).getDay() === st.reviewDay;
+  const A = st.areas, tr = st.tracker;
+  const lim = tr.kind === 'limit', slots = Math.max(tr.goal, water) + (lim && water >= tr.goal ? 1 : 0);
+
+  const CARDS = {
+    plan: () => `
+    <section class="card span2">
+      <div class="card-head"><h2>${icon("calendar")}Today’s plan</h2>${pageOn('calendar') ? '<a href="#/calendar" class="link">Calendar</a>' : ''}</div>
+      ${evs.length ? `<ul class="list">${evs.map(e => eventRow(e)).join('')}</ul>` : empty('Nothing scheduled. The day is yours.')}
+      ${next.length ? `<h3 class="mini">Coming up this week</h3><ul class="list compact">${next.map(e => eventRow(e, true)).join('')}</ul>` : ''}
+    </section>`,
+    mood: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("mood")}How are you?</h2></div>
+      ${moodPicker(t)}
+      <input class="soft-input" placeholder="A line about today, if you like" value="${esc(rec.moodNote || '')}" data-input="dayField" data-date="${t}" data-field="moodNote" aria-label="Note about your mood">
+    </section>`,
+    work: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("work")}${esc(A.work)}</h2><span class="muted">${work.length} open</span></div>
+      ${work.length ? `<ul class="list">${work.map(taskRow).join('')}</ul>` : empty(`Nothing due. Star ⭐ a task to pin it here.`)}
+      <form data-form="quickTask" data-area="work" class="inline-add"><input name="title" placeholder="+ Add ${aOrAn(A.work)} task" aria-label="Add ${aOrAn(A.work)} task"></form>
+      <button class="link copy-standup" data-act="copyStandup">${icon('copy')}Copy my standup</button>
+    </section>`,
+    life: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("home")}${esc(A.home)} &amp; ${esc(A.personal.toLowerCase())}</h2><span class="muted">${life.length} open</span></div>
+      ${life.length ? `<ul class="list">${life.map(taskRow).join('')}</ul>` : empty('All clear here.')}
+      <form data-form="quickTask" data-area="home" class="inline-add"><input name="title" placeholder="+ Add ${aOrAn(A.home)} or ${esc(A.personal.toLowerCase())} task" aria-label="Add a task"></form>
+      ${doneToday.length ? `<p class="muted small">✓ ${plural(doneToday.length, 'thing')} done today. Nice.</p>` : ''}
+    </section>`,
+    habits: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("habits")}${esc(pageName('habits'))}</h2><a href="#/habits" class="link">All</a></div>
+      <div class="habit-chips">
+        ${S.habits.map(h => { const on = !!h.log[t]; const s = habitStats(h); return `
+          <button class="habit-chip ${on ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-date="${t}" aria-pressed="${on}">
+            <span class="hi">${h.icon}</span><span>${esc(h.name)}</span>${s.streak > 1 ? `<small>🔥${s.streak}</small>` : ''}
+          </button>`; }).join('') || empty(`Add one on the ${esc(pageName('habits'))} page.`)}
+      </div>
+    </section>`,
+    tracker: () => `
+    <section class="card">
+      <div class="card-head"><h2><span class="tr-emoji" aria-hidden="true">${tr.emoji}</span>${esc(tr.name)}</h2><span class="muted ${lim && water > tr.goal ? 'over-text' : ''}">${water} / ${tr.goal}${lim ? ' max' : ''}</span></div>
+      <div class="glasses st-${tr.style}" style="--fill:${tr.color}">
+        ${Array.from({ length: slots }, (_, i) => `<button class="glass ${i < water ? 'full' : ''} ${lim && i >= tr.goal ? 'over' : ''}" data-act="water" data-n="${i + 1}" aria-label="${i + 1} ${esc(i ? tr.units : tr.unit)}">${tr.style === 'emoji' ? `<span>${tr.emoji}</span>` : ''}</button>`).join('')}
+      </div>
+      ${!lim && water >= tr.goal ? `<p class="muted small">Goal reached ${tr.emoji}</p>` : ''}
+      ${lim ? `<p class="muted small">${water > tr.goal ? 'Past today’s limit. Maybe some water next?' : `Aim for ${tr.goal} or fewer today.`}</p>` : ''}
+    </section>`,
+    care: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("heart")}${esc(st.careTitle)}</h2><a href="#/settings" class="link">Edit</a></div>
+      <ul class="care">
+        ${S.care.map(c => `<li><label><input type="checkbox" data-change="care" data-id="${c.id}" ${careDone.includes(c.id) ? 'checked' : ''}><span>${esc(c.text)}</span></label></li>`).join('') || empty('Add items in Settings.')}
+      </ul>
+    </section>`,
+    money: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("money")}${esc(pageName('money'))}</h2><a href="#/money" class="link">Details</a></div>
+      <p class="big ${left < 0 ? 'neg' : ''}" data-count="${left}" data-fmt="money">${money(left)}</p>
+      <p class="muted small">left to spend this month</p>
+    </section>`,
+    reading: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("books")}Reading</h2><a href="#/books" class="link">Shelf</a></div>
+      ${book ? `
+        <p class="book-title">${esc(book.title)}</p>
+        ${book.pages ? `<div class="progress"><span style="width:${Math.round((book.read || 0) / book.pages * 100)}%"></span></div><p class="muted small">${book.read || 0} of ${book.pages} pages</p>` : ''}
+        <form data-form="logPages" data-id="${book.id}" class="row"><input name="n" type="number" min="1" placeholder="Pages read" aria-label="Pages read"><button class="btn">Log</button></form>`
+        : empty('<a href="#/books">Add the book you’re reading</a>')}
+    </section>`,
+    focus: () => `
+    <section class="card">
+      <div class="card-head"><h2>${icon("focus")}${esc(pageName('focus'))}</h2><a href="#/focus" class="link">Timer</a></div>
+      <p class="big"><span data-count="${rec.focus || 0}">${rec.focus || 0}</span><small> min</small></p>
+      <p class="muted small">of deep work today</p>
+      ${timer.running ? `<p class="small">⏳ <span data-timer>${mmss(timer.remaining)}</span> running</p>` : `<button class="btn" data-act="startFocus">Start ${S.settings.focusMin} minutes</button>`}
+    </section>`,
+  };
 
   const prog = dayProgress(t);
   return `
@@ -619,26 +834,27 @@ VIEWS.today = () => {
     <div class="hero-text">
       <p class="eyebrow">${fmtDate(t, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
       <h1>${greet}${st.name ? `, <span class="name">${esc(st.name)}</span>` : ''}.</h1>
-      <p class="sub">${LINES[doy % LINES.length]}</p>
+      <p class="sub">${esc(LINES[doy % LINES.length] || '')}</p>
     </div>
     <div class="bloom card" title="${prog.done} of ${prog.total} small things done today">
       ${flowerSvg(prog.pct)}
-      <div><b data-count="${Math.round(prog.pct * 100)}">${Math.round(prog.pct * 100)}</b><span>%</span><small>of today in bloom</small></div>
+      <div><b data-count="${Math.round(prog.pct * 100)}">${Math.round(prog.pct * 100)}</b><span>%</span><small>${st.edition === 'personal' ? 'of today in bloom' : 'of today done'}</small></div>
     </div>
   </header>
 
   ${!st.welcomed ? `
   <section class="card welcome">
-    <h2>Welcome to your planner 🌸</h2>
-    <p>This is your space for the day, your work and you. Everything stays on this device. What should it call you?</p>
+    <h2>Welcome to DayPlanner ${st.edition === 'personal' ? '🌸' : '👋'}</h2>
+    <p>${esc(st.welcome)} What should it call you?</p>
     <form data-form="welcome" class="row">
       <input name="name" placeholder="Your name" autocomplete="given-name" aria-label="Your name">
       <button class="btn primary">Let’s begin</button>
     </form>
+    <a class="link" href="#/guide">New here? Read the 2-minute guide →</a>
   </section>` : ''}
 
   ${st.welcomed && backupDue() ? `<div class="card banner backup-banner"><span>🔒</span><span><b>${st.lastBackup ? `It’s been ${plural(daysSince(st.lastBackup), 'day')} since your last backup.` : 'Keep your planner safe.'}</b> Save an encrypted copy to iCloud, Google Drive or OneDrive in case this browser’s data is ever cleared.</span><button class="btn primary" data-act="exportData">Back up now</button></div>` : ''}
-  ${isSunday ? `<a class="card banner" href="#/reset"><span>🧺</span><span><b>It’s Sunday.</b> Take ten minutes to close the week: what went well, what can wait, what’s next.</span><span class="go">Start →</span></a>` : ''}
+  ${reviewDay ? `<a class="card banner" href="#/reset"><span>🧺</span><span><b>It’s ${fmtDate(t, { weekday: 'long' })}.</b> Take ten minutes for your ${esc(pageName('reset').toLowerCase())}: what went well, what can wait, what’s next.</span><span class="go">Start →</span></a>` : ''}
 
   <form data-form="capture" class="capture" autocomplete="off">
     <label for="capture" class="sr-only">What’s on your mind?</label>
@@ -647,82 +863,10 @@ VIEWS.today = () => {
     <p class="capture-preview" id="capturePreview" aria-live="polite"></p>
   </form>
   <div class="hints">
-    ${['dentist fri 3pm', 'work: send the deck by tomorrow', 'groceries $42', '2 glasses of water', 'read 15 pages', 'call mom sunday'].map(h => `<button class="hint" data-act="hint" data-q="${esc(h)}">${esc(h)}</button>`).join('')}
+    ${liveHints().map(h => `<button class="hint" data-act="hint" data-q="${esc(h)}">${esc(h)}</button>`).join('')}
   </div>
 
-  <div class="grid">
-    <section class="card span2">
-      <div class="card-head"><h2>${icon("calendar")}Today’s plan</h2><a href="#/calendar" class="link">Calendar</a></div>
-      ${evs.length ? `<ul class="list">${evs.map(e => eventRow(e)).join('')}</ul>` : empty('Nothing scheduled. The day is yours.')}
-      ${next.length ? `<h3 class="mini">Coming up this week</h3><ul class="list compact">${next.map(e => eventRow(e, true)).join('')}</ul>` : ''}
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("mood")}How are you?</h2></div>
-      ${moodPicker(t)}
-      <input class="soft-input" placeholder="A line about today, if you like" value="${esc(rec.moodNote || '')}" data-input="dayField" data-date="${t}" data-field="moodNote" aria-label="Note about your mood">
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("work")}Work</h2><span class="muted">${work.length} open</span></div>
-      ${work.length ? `<ul class="list">${work.map(taskRow).join('')}</ul>` : empty('No work tasks due. Star a task to pin it here.')}
-      <form data-form="quickTask" data-area="work" class="inline-add"><input name="title" placeholder="+ Add a work task" aria-label="Add a work task"></form>
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("home")}Home &amp; me</h2><span class="muted">${life.length} open</span></div>
-      ${life.length ? `<ul class="list">${life.map(taskRow).join('')}</ul>` : empty('All clear at home.')}
-      <form data-form="quickTask" data-area="home" class="inline-add"><input name="title" placeholder="+ Add a home or personal task" aria-label="Add a home or personal task"></form>
-      ${doneToday.length ? `<p class="muted small">✓ ${plural(doneToday.length, 'thing')} done today. Nice.</p>` : ''}
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("habits")}Habits</h2><a href="#/habits" class="link">All</a></div>
-      <div class="habit-chips">
-        ${S.habits.map(h => { const on = !!h.log[t]; const s = habitStats(h); return `
-          <button class="habit-chip ${on ? 'on' : ''}" data-act="habitToggle" data-id="${h.id}" data-date="${t}" aria-pressed="${on}">
-            <span class="hi">${h.icon}</span><span>${esc(h.name)}</span>${s.streak > 1 ? `<small>🔥${s.streak}</small>` : ''}
-          </button>`; }).join('') || empty('Add a habit on the Habits page.')}
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("drop")}Water</h2><span class="muted">${water} / ${st.waterGoal}</span></div>
-      <div class="glasses">
-        ${Array.from({ length: Math.max(st.waterGoal, water) }, (_, i) => `<button class="glass ${i < water ? 'full' : ''}" data-act="water" data-n="${i + 1}" aria-label="${i + 1} glasses"></button>`).join('')}
-      </div>
-      ${water >= st.waterGoal ? '<p class="muted small">Goal reached 💧</p>' : ''}
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("heart")}Take care of you</h2><a href="#/settings" class="link">Edit</a></div>
-      <ul class="care">
-        ${S.care.map(c => `<li><label><input type="checkbox" data-change="care" data-id="${c.id}" ${careDone.includes(c.id) ? 'checked' : ''}><span>${esc(c.text)}</span></label></li>`).join('')}
-      </ul>
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("money")}Money</h2><a href="#/money" class="link">Details</a></div>
-      <p class="big ${left < 0 ? 'neg' : ''}" data-count="${left}" data-fmt="money">${money(left)}</p>
-      <p class="muted small">left to spend this month</p>
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("books")}Reading</h2><a href="#/books" class="link">Shelf</a></div>
-      ${book ? `
-        <p class="book-title">${esc(book.title)}</p>
-        ${book.pages ? `<div class="progress"><span style="width:${Math.round((book.read || 0) / book.pages * 100)}%"></span></div><p class="muted small">${book.read || 0} of ${book.pages} pages</p>` : ''}
-        <form data-form="logPages" data-id="${book.id}" class="row"><input name="n" type="number" min="1" placeholder="Pages read" aria-label="Pages read"><button class="btn">Log</button></form>`
-        : empty('<a href="#/books">Add the book you’re reading</a>')}
-    </section>
-
-    <section class="card">
-      <div class="card-head"><h2>${icon("focus")}Focus</h2><a href="#/focus" class="link">Timer</a></div>
-      <p class="big"><span data-count="${rec.focus || 0}">${rec.focus || 0}</span><small> min</small></p>
-      <p class="muted small">of deep work today</p>
-      ${timer.running ? `<p class="small">⏳ <span data-timer>${mmss(timer.remaining)}</span> running</p>` : `<button class="btn" data-act="startFocus">Start ${S.settings.focusMin} minutes</button>`}
-    </section>
-  </div>`;
+  <div class="grid">${st.todayCards.filter(cardOn).map(k => CARDS[k]()).join('')}</div>`;
 };
 
 VIEWS.calendar = () => {
@@ -774,7 +918,7 @@ VIEWS.tasks = () => {
        ['Coming up', list.filter(x => x.due && x.due > t)], ['Someday', list.filter(x => !x.due)]];
   const count = k => S.tasks.filter(x => !x.done && (k === 'all' || x.area === k || (k === 'starred' && x.star))).length;
   return `
-  <header class="page-head"><h1>To do</h1></header>
+  <header class="page-head"><h1>${esc(pageName('tasks'))}</h1></header>
   <form data-form="addTask" class="card add-task">
     <input name="title" placeholder="What needs doing?" required aria-label="Task">
     <select name="area" aria-label="Area">${areaOptions(f in AREAS ? f : 'work')}</select>
@@ -793,7 +937,7 @@ VIEWS.tasks = () => {
 VIEWS.habits = () => {
   const t = today(), days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13));
   return `
-  <header class="page-head"><h1>Habits</h1></header>
+  <header class="page-head"><h1>${esc(pageName('habits'))}</h1></header>
   <p class="lede">Missing a day doesn’t reset everything. Every 7 check-ins earn you a free day off (up to 3 saved), so one busy Tuesday won’t break your streak.</p>
   <form data-form="addHabit" class="card row">
     <input name="icon" class="emoji-in" value="🌸" maxlength="4" aria-label="Icon (emoji)">
@@ -819,7 +963,7 @@ VIEWS.journal = () => {
   const past = Object.entries(S.days).filter(([k, v]) => v.journal || v.mood != null || v.grateful).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 40);
   return `
   <header class="page-head">
-    <h1>Journal</h1>
+    <h1>${esc(pageName('journal'))}</h1>
     <div class="row"><button class="btn" data-act="journalMove" data-n="-1" aria-label="Previous day">‹</button>
       <input type="date" value="${d}" max="${t}" data-change="journalDate" aria-label="Journal date">
       <button class="btn" data-act="journalMove" data-n="1" ${d >= t ? 'disabled' : ''} aria-label="Next day">›</button></div>
@@ -852,7 +996,7 @@ VIEWS.money = () => {
   const daysLeft = new Date(y, m, 0).getDate() - new Date().getDate() + 1;
   return `
   <header class="page-head">
-    <h1>Money</h1>
+    <h1>${esc(pageName('money'))}</h1>
     <div class="row"><button class="btn" data-act="moneyMove" data-n="-1" aria-label="Previous month">‹</button>
       <span class="pill">${new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
       <button class="btn" data-act="moneyMove" data-n="1" aria-label="Next month">›</button></div>
@@ -867,19 +1011,19 @@ VIEWS.money = () => {
     </section>
     <section class="card">
       <h2>Where it went</h2>
-      ${byCat.length ? `<ul class="bars">${byCat.map(([c, v]) => `<li><span>${c}</span><span class="b"><i style="width:${(v / byCat[0][1] * 100).toFixed(1)}%"></i></span><span class="num">${money(v)}</span></li>`).join('')}</ul>` : empty('No spending yet this month.')}
+      ${byCat.length ? `<ul class="bars">${byCat.map(([c, v]) => `<li><span>${esc(c)}</span><span class="b"><i style="width:${(v / byCat[0][1] * 100).toFixed(1)}%"></i></span><span class="num">${money(v)}</span></li>`).join('')}</ul>` : empty('No spending yet this month.')}
     </section>
   </div>
   <form data-form="addExpense" class="card add-task">
     <input name="amount" type="number" step="0.01" min="0" placeholder="Amount" required aria-label="Amount" style="max-width:9rem">
     <input name="desc" placeholder="What for?" aria-label="Description">
-    <select name="cat" aria-label="Category"><option value="">Auto category</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select>
+    <select name="cat" aria-label="Category"><option value="">Auto category</option>${CATS.map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <input name="date" type="date" value="${isNow ? today() : mo + '-01'}" aria-label="Date">
     <button class="btn primary">Add</button>
   </form>
   <section class="card">
     <h2>Spending <small class="muted">${list.length}</small></h2>
-    ${list.length ? `<ul class="list">${list.map(e => `<li class="expense"><span class="when">${fmtDate(e.date, { month: 'short', day: 'numeric' })}</span><span class="grow">${esc(e.desc)}</span><span class="tag">${e.cat}</span><span class="num">${money(e.amount)}</span><button class="icon-btn" data-act="delExpense" data-id="${e.id}" aria-label="Delete ${esc(e.desc)}">×</button></li>`).join('')}</ul>` : empty('Add spending as you go, or type “coffee $5” on the Today page.')}
+    ${list.length ? `<ul class="list">${list.map(e => `<li class="expense"><span class="when">${fmtDate(e.date, { month: 'short', day: 'numeric' })}</span><span class="grow">${esc(e.desc)}</span><span class="tag">${esc(e.cat)}</span><span class="num">${money(e.amount)}</span><button class="icon-btn" data-act="delExpense" data-id="${e.id}" aria-label="Delete ${esc(e.desc)}">×</button></li>`).join('')}</ul>` : empty('Add spending as you go, or type “coffee $5” on the Today page.')}
   </section>`;
 };
 
@@ -889,7 +1033,7 @@ VIEWS.books = () => {
   const pagesYear = sum(S.books.flatMap(b => Object.entries(b.log || {}).filter(([k]) => k.startsWith(yr)).map(([, v]) => v)));
   const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
   return `
-  <header class="page-head"><h1>Books</h1><span class="pill">${plural(thisYear, 'book')} · ${pagesYear} pages in ${yr}</span></header>
+  <header class="page-head"><h1>${esc(pageName('books'))}</h1><span class="pill">${plural(thisYear, 'book')} · ${pagesYear} pages in ${yr}</span></header>
   <form data-form="addBook" class="card add-task">
     <input name="title" placeholder="Book title" required aria-label="Book title">
     <input name="author" placeholder="Author" aria-label="Author">
@@ -912,7 +1056,7 @@ VIEWS.books = () => {
 };
 
 VIEWS.goals = () => `
-  <header class="page-head"><h1>Dreams & goals</h1></header>
+  <header class="page-head"><h1>${esc(pageName('goals'))}</h1></header>
   <p class="lede">Pin up what you want, and give each one a small next step.</p>
   <form data-form="addGoal" class="card add-task">
     <input name="title" placeholder="Something you want (a trip, a skill, a feeling)" required aria-label="Goal">
@@ -938,7 +1082,7 @@ VIEWS.focus = () => {
   const mins = week.map(d => (S.days[d] || {}).focus || 0), mx = Math.max(60, ...mins);
   const work = S.tasks.filter(x => !x.done && x.area === 'work').sort(taskSort);
   return `
-  <header class="page-head"><h1>Focus</h1></header>
+  <header class="page-head"><h1>${esc(pageName('focus'))}</h1></header>
   <div class="grid">
     <section class="card span2 focus-card">
       <div class="tabs center">
@@ -981,15 +1125,15 @@ VIEWS.reset = () => {
   const nextWeek = S.events.filter(e => e.date > days[6] && e.date <= addDays(days[6], 7)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const past = Object.entries(S.resets).filter(([k]) => k !== ws).sort((a, b) => b[0].localeCompare(a[0]));
   return `
-  <header class="page-head"><h1>Sunday reset</h1><span class="pill">Week of ${fmtDate(ws, { month: 'short', day: 'numeric' })}</span></header>
+  <header class="page-head"><h1>${esc(pageName('reset'))}</h1><span class="pill">Week of ${fmtDate(ws, { month: 'short', day: 'numeric' })}</span></header>
   <p class="lede">Ten quiet minutes to close the week. Look back, let some things go, and pick what matters next.</p>
   <div class="stats">
     <div class="card stat"><b>${tasksDone}</b><span>tasks done</span></div>
-    <div class="card stat"><b>${habitPct}%</b><span>habits kept</span></div>
-    <div class="card stat"><b>${avgMood}</b><span>average mood</span></div>
+    ${pageOn('habits') ? `<div class="card stat"><b>${habitPct}%</b><span>${esc(pageName('habits').toLowerCase())} kept</span></div>` : ''}
+    ${cardOn('mood') || pageOn('journal') ? `<div class="card stat"><b>${avgMood}</b><span>average mood</span></div>` : ''}
     <div class="card stat"><b>${focus}</b><span>focus minutes</span></div>
-    <div class="card stat"><b>${pages}</b><span>pages read</span></div>
-    <div class="card stat"><b>${money(spent)}</b><span>spent</span></div>
+    ${pageOn('books') ? `<div class="card stat"><b>${pages}</b><span>pages read</span></div>` : ''}
+    ${pageOn('money') ? `<div class="card stat"><b>${money(spent)}</b><span>spent</span></div>` : ''}
   </div>
   <form data-form="reset" class="card stack">
     <label class="field"><span>What went well this week?</span><textarea name="wins" rows="3">${esc(r.wins || '')}</textarea></label>
@@ -1006,6 +1150,134 @@ VIEWS.reset = () => {
     ${(v.next || []).filter(Boolean).length ? `<p><b>Next:</b> ${(v.next || []).filter(Boolean).map(esc).join(' · ')}</p>` : ''}${v.me ? `<p><b>For me:</b> ${esc(v.me)}</p>` : ''}</details>`).join('')}` : ''}`;
 };
 
+/* Guide: what the planner can do, written for whichever pages this planner has. */
+const PAGE_HELP = {
+  today: 'Your day at a glance: what’s on, what’s due and the small daily things. Type anything into the box at the top.',
+  calendar: 'A month view of your events. Tap a day to see it or add something.',
+  tasks: 'Everything to do, sorted by area and due date. Star ⭐ a task to pin it to Today.',
+  habits: 'Daily routines with streaks. Every 7 check-ins earn a free pass for a missed day.',
+  journal: 'A private daily note with mood and sleep. Past days collect underneath.',
+  money: 'Spending against a monthly budget, with automatic categories.',
+  books: 'Your reading shelf. Log pages and see what you’ve read this year.',
+  goals: 'Bigger goals, each with one clear next step.',
+  focus: 'A focus timer with breaks. Focus minutes add up on Today and in the weekly review.',
+  reset: 'Ten minutes to close the week: what went well, what can wait, and three priorities for next week.',
+};
+VIEWS.guide = () => {
+  const st = S.settings, tr = st.tracker, work = st.edition !== 'personal';
+  const examples = liveHints().map(h => [h, describeCapture(parseCapture(h)).replace(/^→\s*/, '').replace('add a book first', 'pages of the book you’re reading')]).filter(([, r]) => r);
+  const ua = navigator.userAgent;
+  const install = /iPhone|iPad/.test(ua) ? 'In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.'
+    : /Android/.test(ua) ? 'In Chrome, tap <b>⋮</b>, then <b>Install app</b>.' : 'In Chrome or Edge, click the <b>install</b> icon at the right of the address bar. On a phone: Safari → Share → Add to Home Screen, or Chrome → ⋮ → Install app.';
+  return `
+  <header class="page-head"><h1>${esc(pageName('guide'))}</h1><span class="pill">2-minute read</span></header>
+  <p class="lede">DayPlanner keeps ${work ? 'your workday' : 'your day'} in one calm place. Here’s what it can do and how to get the most from it.</p>
+
+  <section class="card stack guide">
+    <h2>🚀 Start in three steps</h2>
+    <ol class="steps">
+      <li><b>Say hello.</b> On <a href="#/today">Today</a>, tell it your name.</li>
+      <li><b>Type things the way you’d say them</b> into “What’s on your mind?”. It works out whether it’s a task, an event${pageOn('money') ? ', some spending' : ''} or your ${esc(tr.name.toLowerCase())} count.</li>
+      <li><b>Keep it handy.</b> ${install}</li>
+    </ol>
+  </section>
+
+  <section class="card stack guide">
+    <h2>⚡ Quick capture</h2>
+    ${examples.length ? `<ul class="examples">${examples.map(([h, r]) => `<li><code>${esc(h)}</code><span>→ ${esc(r)}</span></li>`).join('')}</ul>` : ''}
+    <ul class="tips">
+      <li>Add a day (<i>tomorrow</i>, <i>fri</i>, <i>next mon</i>, <i>dec 3</i>) to set a due date.</li>
+      <li>Add a time (<i>3pm</i>, <i>9:30am</i>) and it goes on the calendar instead.</li>
+      <li>Start with <i>${esc(st.areas.work.toLowerCase())}:</i>, <i>${esc(st.areas.home.toLowerCase())}:</i> or <i>${esc(st.areas.personal.toLowerCase())}:</i> to choose the area.</li>
+      <li>Type <i>a ${esc(tr.name.toLowerCase())}</i> or <i>${esc(tr.name.toLowerCase())} +2</i> to count your ${esc(tr.name.toLowerCase())}.</li>
+      ${pageOn('habits') ? `<li>Type a ${esc(pageName('habits').toLowerCase().replace(/s$/, ''))}’s name to tick it off for today.</li>` : ''}
+      <li>Made a mistake? Tap <b>Undo</b> on the message that pops up.</li>
+    </ul>
+  </section>
+
+  <section class="card stack guide">
+    <h2>🗂️ Your pages</h2>
+    <ul class="page-help">${st.pages.map(p => `<li><span class="ph-ico">${icon(p)}</span><span><b>${esc(pageName(p))}</b><br><span class="muted">${PAGE_HELP[p]}</span></span></li>`).join('')}</ul>
+  </section>
+
+  ${cardOn('work') || pageOn('focus') || pageOn('reset') ? `<section class="card stack guide">
+    <h2>💼 ${work ? 'Tips for the workday' : 'Handy extras'}</h2>
+    <ul class="tips">
+      ${cardOn('work') ? `<li><b>Copy my standup</b> (under ${esc(st.areas.work)} on Today) copies what you finished, what’s next and today’s meetings, ready to paste into Teams, Slack or email.</li>` : ''}
+      <li><b>Star ⭐</b> the few tasks that matter most so they stay pinned to Today.</li>
+      ${pageOn('focus') ? `<li>Block out deep work with the <b>${esc(pageName('focus'))}</b> timer (${st.focusMin} minutes, then a ${st.breakMin}-minute break).</li>` : ''}
+      ${pageOn('reset') ? `<li>Every ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][st.reviewDay]} a reminder invites you to the <b>${esc(pageName('reset'))}</b>. It can add next week’s three priorities straight to your task list.</li>` : ''}
+    </ul>
+  </section>` : ''}
+
+  <section class="card stack guide">
+    <h2>🔒 Private by design</h2>
+    <ul class="tips">
+      <li>Everything you type is stored <b>only in this browser on this device</b>. There’s no account, no server and no tracking, and the app is technically blocked from sending data anywhere.</li>
+      <li><b>Lock it:</b> Settings → Privacy &amp; security → set a passcode. Everything is then encrypted (AES-256), and the planner locks itself after a few idle minutes.</li>
+      <li><b>Back it up:</b> clearing your browser data would erase the planner. Settings → Backups saves an encrypted copy you can keep in OneDrive, iCloud or Google Drive, and restore on any device.</li>
+      ${work ? '<li><b>On a work computer,</b> your organisation’s IT may manage the device. Follow your company’s policies on what you store, and keep confidential client or company data in approved systems.</li>' : ''}
+    </ul>
+  </section>
+
+  <section class="card stack guide">
+    <h2>🎨 Make it yours</h2>
+    <ul class="tips">
+      <li><b>Settings → Make it yours:</b> change the daily counter (water, coffee, tea, walks…), choose which pages and Today cards you see, rename things, and edit the checklist.</li>
+      <li><b>Look &amp; feel:</b> colour themes, living backgrounds, frosted-glass panels, menu position and fonts.</li>
+      <li><b>Reminders:</b> Settings → Reminders gives a gentle ping 10 minutes before timed events while DayPlanner is open (in a tab or as a home-screen app).</li>
+    </ul>
+  </section>
+  <p class="muted small center">DayPlanner is free and open source.</p>`;
+};
+
+/* Settings → Make it yours: each person can reshape their own planner. */
+function customizeSection() {
+  const st = S.settings, tr = st.tracker, ed = EDITIONS[st.edition] || EDITIONS.personal;
+  const sw = (on, attrs, label) => `<label class="switch"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><span class="track"><span class="knob"></span></span>${label}</label>`;
+  return `
+  <section class="card stack">
+    <h2>✨ Make it yours</h2>
+    ${Object.keys(EDITIONS).length > 1 ? `<div class="setting-group"><h3>Planner edition</h3>
+      <div class="seg" role="group" aria-label="Planner edition">${Object.entries(EDITIONS).map(([k, e]) => `<button class="${st.edition === k ? 'on' : ''}" data-act="edition" data-k="${k}" aria-pressed="${st.edition === k}">${esc(e.label)}</button>`).join('')}</div>
+      <p class="muted small">Switches the pages, Today cards, wording and colours to that setup. Your tasks, notes and history stay as they are.</p>
+    </div>` : ''}
+
+    <div class="setting-group"><h3>Daily counter</h3>
+      <div class="chips">${TRACKER_PRESETS.map((p, i) => `<button class="chip ${p.name === tr.name ? 'on' : ''}" data-act="trackerPreset" data-i="${i}">${p.emoji} ${esc(p.name)}</button>`).join('')}</div>
+      <div class="row wrap">
+        <label class="field"><span>Name</span><input value="${esc(tr.name)}" maxlength="20" data-change="tracker" data-key="name"></label>
+        <label class="field"><span>Emoji</span><input value="${esc(tr.emoji)}" maxlength="8" data-change="tracker" data-key="emoji" style="width:4.5rem"></label>
+        <label class="field"><span>Counted in</span><input value="${esc(tr.units)}" maxlength="16" data-change="tracker" data-key="units" style="width:8rem" placeholder="cups"></label>
+        <label class="field"><span>Daily number</span><input type="number" min="1" max="30" value="${tr.goal}" data-change="tracker" data-key="goal" style="width:6rem"></label>
+        <label class="field"><span>Aim to</span><select data-change="tracker" data-key="kind"><option value="goal" ${tr.kind === 'goal' ? 'selected' : ''}>Reach it</option><option value="limit" ${tr.kind === 'limit' ? 'selected' : ''}>Stay under it</option></select></label>
+      </div>
+    </div>
+
+    <div class="setting-group"><h3>Pages in the menu</h3>
+      <div class="cust-grid">${ALL_PAGES.filter(p => p !== 'today').map(p => `<div class="cust-row">
+        ${sw(st.pages.includes(p), `data-change="pageToggle" data-k="${p}" aria-label="Show ${esc(pageName(p))}"`, '')}
+        <input value="${esc(pageName(p))}" maxlength="24" data-change="pageName" data-k="${p}" aria-label="Name for the ${esc(PAGE_DEFAULT[p])} page"></div>`).join('')}</div>
+      <p class="muted small">Switch pages on or off, and rename them. Guide and Settings are always there.</p>
+    </div>
+
+    <div class="setting-group"><h3>Cards on Today</h3>
+      <div class="cust-cards">${ALL_CARDS.map(c => sw(st.todayCards.includes(c), `data-change="cardToggle" data-k="${c}"`, esc(c === 'work' ? st.areas.work + ' tasks' : c === 'life' ? `${st.areas.home} & ${st.areas.personal.toLowerCase()} tasks` : c === 'tracker' ? tr.name : c === 'care' ? st.careTitle : CARD_NAMES[c]))).join('')}</div>
+    </div>
+
+    <div class="setting-group"><h3>Task areas</h3>
+      <div class="row wrap">${['work', 'home', 'personal'].map(k => `<label class="field"><span>${{ work: 'Main', home: 'Second', personal: 'Third' }[k]} area</span><input value="${esc(st.areas[k])}" maxlength="20" data-change="areaName" data-k="${k}"></label>`).join('')}</div>
+    </div>
+
+    <div class="setting-group"><h3>Checklist</h3>
+      <label class="field"><span>Title</span><input value="${esc(st.careTitle)}" maxlength="40" data-change="careTitle"></label>
+      <label class="field"><span>Items, one per line</span><textarea rows="5" data-change="careList">${esc(S.care.map(c => c.text).join('\n'))}</textarea></label>
+    </div>
+
+    <div><button class="btn ghost" data-act="resetCustom">Restore the ${esc(ed.label)} defaults</button></div>
+  </section>`;
+}
+
 VIEWS.settings = () => {
   const st = S.settings;
   const used = new Blob([localStorage.getItem(KEY) || '']).size;
@@ -1014,16 +1286,16 @@ VIEWS.settings = () => {
   <section class="card stack">
     <h2>You</h2>
     <label class="field"><span>Your name</span><input value="${esc(st.name)}" data-change="setting" data-key="name"></label>
-    <div class="row wrap">
-      <label class="field"><span>Daily water goal (glasses)</span><input type="number" min="1" max="20" value="${st.waterGoal}" data-change="setting" data-key="waterGoal"></label>
+    ${pageOn('money') ? `<div class="row wrap">
       <label class="field"><span>Monthly budget</span><input type="number" min="0" value="${st.budget}" data-change="setting" data-key="budget"></label>
       <label class="field"><span>Currency symbol</span><input value="${esc(st.currency)}" maxlength="3" data-change="setting" data-key="currency" style="width:5rem"></label>
-    </div>
+    </div>` : ''}
     <div class="row wrap">
       <label class="field"><span>Focus minutes</span><input type="number" min="5" max="120" value="${st.focusMin}" data-change="setting" data-key="focusMin"></label>
       <label class="field"><span>Break minutes</span><input type="number" min="1" max="60" value="${st.breakMin}" data-change="setting" data-key="breakMin"></label>
     </div>
   </section>
+  ${customizeSection()}
   <section class="card stack look">
     <h2>Look & feel</h2>
     <div class="setting-group"><h3>Colour theme</h3>
@@ -1065,10 +1337,6 @@ VIEWS.settings = () => {
       <div class="seg" role="group" aria-label="Motion">${[['auto', 'Auto'], ['full', 'Full'], ['gentle', 'Gentle'], ['off', 'Still']].map(([k, l]) => `<button class="${st.motion === k ? 'on' : ''}" data-act="look" data-k="motion" data-v="${k}" aria-pressed="${st.motion === k}">${l}</button>`).join('')}</div>
       <p class="muted small">Auto follows the device’s “reduce motion” setting. Gentle keeps soft movement but skips confetti.</p>
     </div>
-  </section>
-  <section class="card stack">
-    <h2>Take care of you</h2>
-    <label class="field"><span>Your daily self-care list, one per line</span><textarea rows="6" data-change="careList">${esc(S.care.map(c => c.text).join('\n'))}</textarea></label>
   </section>
   <section class="card stack">
     <h2>${icon('lock')}Privacy & security</h2>
@@ -1119,11 +1387,11 @@ VIEWS.settings = () => {
 };
 
 /* ---------- render ---------- */
-function route() { const r = location.hash.replace(/^#\/?/, '') || 'today'; return VIEWS[r] ? r : 'today'; }
+function route() { const r = location.hash.replace(/^#\/?/, '') || 'today'; return VIEWS[r] && pageOn(r) ? r : 'today'; }
 /* Menu: built once, then only the active item and the sliding highlight move. */
 function buildNav() {
   $('#nav').innerHTML = `<a class="brand" href="#/today" aria-label="DayPlanner home"><span class="logo">${flowerSvg(1)}</span><span class="brand-name">DayPlanner</span></a>
-  <ul>${NAV.map(([k, l]) => `<li><a href="#/${k}" data-route="${k}" title="${l}">${icon(k, 'ni')}<span class="nl">${l}</span></a></li>`).join('')}<span class="nav-pill" aria-hidden="true"></span></ul>
+  <ul>${navPages().map(k => `<li><a href="#/${k}" data-route="${k}" title="${esc(pageName(k))}">${icon(k, 'ni')}<span class="nl">${esc(pageName(k))}</span></a></li>`).join('')}<span class="nav-pill" aria-hidden="true"></span></ul>
   <a class="nav-timer" href="#/focus" hidden>${icon('focus')}<span data-timer>${mmss(timer.remaining)}</span></a>`;
 }
 function updateNav(r) {
@@ -1191,7 +1459,7 @@ function applyLook() {
   }
   root.dataset.scene = kind;
   root.dataset.onscene = kind === 'photo' ? 'photo' : kind === 'rain' ? 'dark' : kind === 'sky' ? (band === 'night' || band === 'dusk' ? 'dark' : 'light') : 'theme';
-  const navKey = st.menu + st.menuCompact;
+  const navKey = st.menu + st.menuCompact + st.pages.join() + JSON.stringify(st.pageNames);
   if (navKey !== lastNavKey || !$('#nav').children.length) { lastNavKey = navKey; buildNav(); }
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = cssVar('--bg') || '#f7efe9';
@@ -1233,6 +1501,8 @@ function renderLock() {
   $('#view input')?.focus();
 }
 function render() {
+  ensureSynced();
+  applyLabels();
   applyLook();
   if (vault.locked) return renderLock();
   document.body.classList.remove('is-locked');
@@ -1292,6 +1562,37 @@ function openModal(title, body, onSave, saveLabel = 'Save') {
 const findTask = id => S.tasks.find(x => x.id === id);
 const ACT = {
   undo() { if (ui.undo) { S = JSON.parse(ui.undo); ui.undo = null; commit(); toast('Undone'); } },
+  edition(d) {
+    const st = S.settings, ed = EDITIONS[d.k];
+    if (!ed || d.k === st.edition) return;
+    if (!confirm(`Switch to the ${ed.label} edition?\n\nYour tasks, notes and history stay. The pages, Today cards, counter, wording and colours change to the ${ed.label} setup.`)) return;
+    st.edition = d.k; st.cfgSnap = ''; syncConfig(); commit(); toast(`${ed.label} edition ✓`);
+  },
+  resetCustom() {
+    const ed = EDITIONS[S.settings.edition] || EDITIONS.personal;
+    if (!confirm(`Restore the ${ed.label} defaults for pages, Today cards, counter, areas and checklist? Your tasks, notes and history stay.`)) return;
+    S.settings.cfgSnap = ''; syncConfig(); commit(); toast('Defaults restored');
+  },
+  trackerPreset(d) { S.settings.tracker = structuredClone(TRACKER_PRESETS[+d.i] || DEFAULT_TRACKER); commit(); toast(`Counting ${S.settings.tracker.name.toLowerCase()} ${S.settings.tracker.emoji}`); },
+  // A ready-to-paste update for a standup, Teams or Slack.
+  copyStandup() {
+    const t = today(), dow = parseYmd(t).getDay(), back = dow === 1 ? 3 : dow === 0 ? 2 : 1, since = addDays(t, -back);
+    const isWork = x => x.area === 'work';
+    const done = S.tasks.filter(x => isWork(x) && x.done && x.doneAt >= since && x.doneAt <= t);
+    const open = S.tasks.filter(x => isWork(x) && !x.done && ((x.due && x.due <= t) || x.star)).sort(taskSort);
+    const meets = eventsOn(t).filter(isWork);
+    const li = a => (a.length ? a.map(s => '• ' + s).join('\n') : '• (nothing yet)');
+    const text = [
+      `Update for ${fmtDate(t, { weekday: 'long', month: 'short', day: 'numeric' })}`, '',
+      `Done ${back === 1 ? 'since yesterday' : 'since ' + fmtDate(since, { weekday: 'long' })}:`, li(done.map(x => x.title)), '',
+      'Today:', li(open.map(x => x.title)), '',
+      ...(meets.length ? ['Meetings:', li(meets.map(e => (e.time ? fmtTime(e.time) + ' ' : '') + e.title)), ''] : []),
+      'Blockers:', '• None',
+    ].join('\n');
+    const show = () => openModal('Your update', `<p class="muted small">Copy this into Teams, Slack or email.</p><textarea rows="12" readonly class="standup-text">${esc(text)}</textarea>`, () => {}, 'Done');
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast('📋 Update copied. Paste it into Teams, Slack or email.'), show);
+    else show();
+  },
   hint(d) { const i = $('#capture'); i.value = d.q; i.focus(); i.dispatchEvent(new Event('input', { bubbles: true })); },
   toggleTask(d, el) {
     const x = findTask(d.id), at = centerOf(el);
@@ -1342,8 +1643,10 @@ const ACT = {
     r.water = r.water === n ? n - 1 : n;
     for (let i = before + 1; i <= r.water; i++) popSel(`.glass[data-n="${i}"]`, 'filling');
     commit();
-    if (r.water > before) floatUp(at, '💧');
-    if (before < S.settings.waterGoal && r.water >= S.settings.waterGoal) { confetti(at, 60); toast('Water goal reached 💧 Your body says thank you.'); }
+    const tr = S.settings.tracker;
+    if (r.water > before) floatUp(at, tr.emoji);
+    if (tr.kind === 'goal' && before < tr.goal && r.water >= tr.goal) { confetti(at, 60); toast(`${tr.name} goal reached ${tr.emoji} Nicely done.`); }
+    if (tr.kind === 'limit' && before <= tr.goal && r.water > tr.goal) toast(`That’s past your ${tr.name.toLowerCase()} limit of ${tr.goal}. Maybe some water next?`);
   },
   mood(d) { const r = dayRec(d.date), i = +d.i; r.mood = r.mood === i ? null : i; if (r.mood != null) popSel(`.mood[data-date="${d.date}"][data-i="${i}"]`, 'bounce'); commit(); },
   look(d) {
@@ -1536,6 +1839,33 @@ const CHANGES = {
     if ((k === 'focusMin' || k === 'breakMin') && !timer.running) timer.total = timer.remaining = timerLen(timer.mode);
     commit();
   },
+  tracker(el) {
+    const st = S.settings, k = el.dataset.key, t = { ...st.tracker };
+    if (k === 'units') { t.units = el.value; t.unit = el.value.replace(/(es|s)$/i, '') || el.value; }
+    else t[k] = k === 'goal' ? +el.value : el.value;
+    st.tracker = FIELD.tracker(t, st.tracker);
+    commit();
+  },
+  pageToggle(el) {
+    const st = S.settings, k = el.dataset.k, on = new Set(st.pages);
+    el.checked ? on.add(k) : on.delete(k);
+    st.pages = [...new Set([...st.pages, ...ALL_PAGES])].filter(p => p === 'today' || on.has(p));
+    commit();
+  },
+  pageName(el) {
+    const st = S.settings, k = el.dataset.k, v = safe(el.value, 24);
+    st.pageNames = { ...st.pageNames };
+    if (!v || v === PAGE_DEFAULT[k]) delete st.pageNames[k]; else st.pageNames[k] = v;
+    commit();
+  },
+  cardToggle(el) {
+    const st = S.settings, k = el.dataset.k, on = new Set(st.todayCards);
+    el.checked ? on.add(k) : on.delete(k);
+    st.todayCards = [...new Set([...st.todayCards, ...ALL_CARDS])].filter(c => on.has(c));
+    commit();
+  },
+  areaName(el) { S.settings.areas = FIELD.areas({ ...S.settings.areas, [el.dataset.k]: el.value }, S.settings.areas); commit(); },
+  careTitle(el) { S.settings.careTitle = safe(el.value, 40) || S.settings.careTitle; commit(); },
   careList(el) {
     const old = new Map(S.care.map(c => [c.text, c.id]));
     S.care = el.value.split('\n').map(s => s.trim()).filter(Boolean).map(text => ({ id: old.get(text) || uid(), text }));
@@ -1620,5 +1950,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 if (window.top !== window.self) {
   document.body.innerHTML = '<p style="padding:2rem;font-family:system-ui">For your privacy, DayPlanner only opens in its own window.</p>';
 }
+
+// Opened from a gift link (?edition=work) before the planner was set up: start in that edition.
+if (START_EDITION && !vault.locked && !S.settings.welcomed && S.settings.edition !== START_EDITION) { S = defaults(START_EDITION); save(); }
+if (location.search) history.replaceState(null, '', location.pathname + location.hash);
 
 if (window.top === window.self) { render(); if (S.settings.welcomed) askPersistentStorage(); }

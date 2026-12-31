@@ -9,22 +9,28 @@
   <title>Something for you 💌</title>
   <meta name="theme-color" content="#2b2350">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="gift.css?v=7">
+  <link rel="stylesheet" href="gift.css?v=8">
 </head>
 <body>
   <div class="sky" aria-hidden="true"><div id="stars"></div><div class="glow"></div></div>
 
-  <!-- Gift maker: open gift.html#make to write your message and get her link -->
+  <!-- Gift maker: open gift.html#make to write your message and get the link -->
   <section id="maker" class="stage maker" hidden>
     <div class="maker-card">
-      <h1>Write her gift note 💌</h1>
-      <p class="hint">Your words are stored only inside the link you send her. They’re never saved on a server or in the code.</p>
+      <h1>Write a gift note 💌</h1>
+      <p class="hint">Your words are stored only inside the link you send. They’re never saved on a server or in the code.</p>
+      <div class="kind" role="radiogroup" aria-label="Who is it for?">
+        <span class="kind-label">Who is it for?</span>
+        <label><input type="radio" name="mKind" value="personal" checked><span>💗 Someone I love</span></label>
+        <label><input type="radio" name="mKind" value="work"><span>💼 A colleague or team</span></label>
+      </div>
       <label>To <input id="mTo" maxlength="40" placeholder="My love"></label>
       <label>From <input id="mFrom" maxlength="40" placeholder="Your name"></label>
       <label>Your message <textarea id="mMsg" rows="7" maxlength="900" placeholder="Write something from the heart…"></textarea></label>
-      <div class="row"><button id="mMake" class="btn primary">Make her link</button><button id="mPreview" class="btn" disabled>Preview</button></div>
+      <p class="hint" id="mKindHint">They’ll get the Personal edition: days, home, habits, journal and money.</p>
+      <div class="row"><button id="mMake" class="btn primary">Make the link</button><button id="mPreview" class="btn" disabled>Preview</button></div>
       <div id="mOut" class="out" hidden>
-        <p class="hint">Her link (send this in your message or email):</p>
+        <p class="hint">Their link (send this in a message or email):</p>
         <textarea id="mLink" rows="3" readonly></textarea>
         <button id="mCopy" class="btn">Copy link</button>
       </div>
@@ -38,7 +44,7 @@
       <span class="letter-peek"></span>
       <span class="env-front"><span class="to">For <b id="toName">you</b></span></span>
       <span class="env-flap"></span>
-      <span class="seal">✿</span>
+      <span class="seal" id="seal">✿</span>
     </button>
     <p class="tap">Tap to open</p>
   </section>
@@ -70,8 +76,8 @@
         <circle r="11" class="core"/>
       </svg>
       <h1>DayPlanner</h1>
-      <p class="tagline">Your own planner, made just for you.<br>For your days, your work, and you.</p>
-      <ul class="perks">
+      <p class="tagline" id="tagline">Your own planner, made just for you.<br>For your days, your work, and you.</p>
+      <ul class="perks" id="perks">
         <li>☀️ Plan your day in one calm place</li>
         <li>🌱 Habits that forgive a missed day</li>
         <li>📓 A journal only you can read</li>
@@ -83,6 +89,6 @@
   </section>
 
   <div id="fx" class="fx" aria-hidden="true"></div>
-  <script src="gift.js?v=7"></script>
+  <script src="gift.js?v=8"></script>
 </body>
 </html>

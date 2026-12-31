@@ -66,23 +66,51 @@ The planner lives in the browser, so clearing browsing data or losing the device
 
 Because the file is encrypted before it leaves the app, the cloud service storing it only ever sees scrambled data.
 
+## Editions: Personal and Work
+
+DayPlanner comes in two editions, set up in `planner.config.js`:
+
+| | Personal | Work |
+|---|---|---|
+| Pages | Today, Calendar, Tasks, Habits, Journal, Money, Books, Dreams, Focus, Sunday reset | Today, Calendar, Tasks, Focus, Routines, Goals, Weekly review, Work log |
+| Daily counter | 💧 Water, aim for 8 | ☕ Coffee, stay under 3 |
+| Extras | Self-care list, reading, budget | “Copy my standup” update, Friday weekly review, breaks checklist |
+| Colours | Blossom | Ocean |
+
+Both include the built-in **Guide** (menu → Guide), which explains every feature and adapts to the pages that planner shows. Anyone can switch edition, or reshape their own planner, in **Settings → Make it yours**.
+
 ## The gift page
 
 `gift.html` is an animated reveal: an envelope, then your letter writing itself, then a gift box that opens into DayPlanner.
 
-1. Open `gift.html#make` on your hosted site, write your note and press **Make her link**.
-2. Send her that link. The note lives only in the part after `#`, which browsers never send to the server, so it's never stored on GitHub or anywhere else.
+1. Open `gift.html#make` on your hosted site.
+2. Choose **Someone I love** (romantic style, opens the Personal edition) or **A colleague or team** (professional blue style, opens the Work edition).
+3. Write your note, press **Make the link**, and send it in a message or email. One link works for a whole team: everyone who opens it gets their own private planner.
 
-## Make it yours
+The note lives only in the part after `#`, which browsers never send to the server, so it's never stored on GitHub or anywhere else.
+
+## Changing the planners (`planner.config.js`)
+
+Everything people see by default lives in one commented file: pages and their names, Today cards, the daily counter (water, coffee, tea…), task area names, checklists, starter habits, spending categories, example phrases, daily tips and colours.
+
+**To change something:** open `planner.config.js` on GitHub → click the pencil ✏️ → edit the words in quotes → **Commit changes**. Planners pick it up the next time they're opened (about a minute after you save).
+
+- Only what you changed is applied. If someone already customised that setting themselves, theirs is replaced only when you change that same setting.
+- Nobody's tasks, notes or history are ever touched.
+- If the file has a typo, planners simply keep their current setup until it's fixed. Nothing breaks.
+
+## Under the hood
 
 It's plain HTML, CSS and JavaScript with no dependencies:
 
+- `planner.config.js`: the editions and their defaults (the file you edit)
 - `index.html`: the page shell
 - `styles.css`: themes (CSS variables at the top) and layout
 - `app.js`: data, the quick-capture parser, and one function per page in `VIEWS`
+- `gift.html`, `gift.css`, `gift.js`: the gift reveal and link maker
 - `sw.js` and `manifest.webmanifest`: offline support and phone install
 
-Ideas for later: real cloud sync (for example Supabase or Firebase), a shared family calendar, recurring tasks and events, and Google Calendar import.
+Ideas for later: recurring tasks and events, calendar import, and a shared team calendar.
 
 ## License
 

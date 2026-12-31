@@ -126,3 +126,30 @@ body.dawn .sky { filter: brightness(1.25) saturate(1.1); }
 @keyframes burst { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 45% { transform: translate(calc(var(--dx) * .75), var(--dy)) rotate(calc(var(--r) * .5)); opacity: 1; } 100% { transform: translate(var(--dx), calc(var(--dy) + 480px)) rotate(var(--r)); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* ---------- "who is it for?" in the maker ---------- */
+.kind { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.kind-label { width: 100%; font-size: .85rem; font-weight: 600; color: #7a6570; }
+.maker-card .kind label { flex-direction: row; font-weight: 600; color: var(--ink); }
+.kind input { position: absolute; opacity: 0; pointer-events: none; }
+.kind label span { display: inline-block; padding: .55rem 1rem; border: 1px solid #ecd6d6; border-radius: 999px; background: #fff; cursor: pointer; transition: all .2s; }
+.kind input:checked + span { background: linear-gradient(135deg, var(--rose), var(--rose-d)); color: #fff; border-color: transparent; }
+.kind input:focus-visible + span { outline: 2px solid var(--rose-d); outline-offset: 2px; }
+
+/* ---------- work style: calm blues instead of roses ---------- */
+body.work { --rose: #6f96d8; --rose-d: #4a6fb0; }
+body.work .sky { background: linear-gradient(180deg, #0f1b33 0%, #1f3a66 45%, #4f6f9e 78%, #d9a77f 100%); }
+body.work .env-back { background: #dfe6f1; }
+body.work .env-front { background:
+  linear-gradient(to top right, #e8eef7 49.6%, transparent 50%) left / 50.5% 100% no-repeat,
+  linear-gradient(to top left, #e8eef7 49.6%, transparent 50%) right / 50.5% 100% no-repeat,
+  linear-gradient(to top, #f1f5fb 42%, transparent 42%); }
+body.work .env-flap { background: linear-gradient(to bottom, #d5dfee, #c9d5e8); }
+body.work .seal { background: radial-gradient(circle at 35% 30%, #8fb2ea, #3f66a8); color: #e6eeff; }
+body.work .letter { background-image: repeating-linear-gradient(180deg, transparent 0 2.05rem, rgba(74, 111, 176, .12) 2.05rem calc(2.05rem + 1px)); }
+body.work .letter::before { content: "✦"; }
+body.work .base { background: linear-gradient(135deg, #8fb2ea, #3f66a8); }
+body.work .lid { background: linear-gradient(135deg, #a3c0ef, #4c74b8); }
+body.work .reveal h1 { text-shadow: 0 4px 30px rgba(140, 180, 255, .5); }
+body.work .bloom { filter: drop-shadow(0 8px 24px rgba(140, 180, 255, .55)); }
+body.work .maker-card .kind label span, body.work .maker-card input, body.work .maker-card textarea, body.work .maker-card .btn { border-color: #d5dfee; }

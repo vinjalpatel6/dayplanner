@@ -1,8 +1,8 @@
 // DayPlanner offline support: keeps a copy of the app's own files so it opens without internet.
 // It only ever touches this site's own files and never sees or stores planner data.
-const CACHE = 'dayplanner-v7';
-const FILES = ['./', './index.html', './styles.css?v=7', './app.js?v=7', './icon.svg', './manifest.webmanifest',
-  './gift.html', './gift.css?v=7', './gift.js?v=7'];
+const CACHE = 'dayplanner-v8';
+const FILES = ['./', './index.html', './styles.css?v=8', './planner.config.js?v=8', './app.js?v=8', './icon.svg', './manifest.webmanifest',
+  './gift.html', './gift.css?v=8', './gift.js?v=8'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));
@@ -13,7 +13,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request).then(res => {
+    // The owner's settings file is always checked for a newer copy, so edits reach everyone quickly.
+    fetch(url.pathname.endsWith('/planner.config.js') ? new Request(e.request, { cache: 'no-cache' }) : e.request).then(res => {
       if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: false }).then(r => r || caches.match('./index.html')))

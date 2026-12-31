@@ -4,12 +4,30 @@
  * The personal note lives only in the link's "#..." part. Browsers never send that part to the
  * web server, and it is never stored in the code or the repository. All text is inserted as plain
  * text (never as HTML), so a link can't inject anything into the page.
+ *
+ * Two styles: "personal" (a love note) and "work" (for a colleague or a whole team). The style
+ * also decides which edition of the planner opens.
  */
 const $ = s => document.querySelector(s);
-const DEFAULT_NOTE = {
-  t: 'you',
-  f: '',
-  m: 'I made this little planner just for you.\n\nA calm place for your days, your work, and all the small things you carry for everyone else, including you.\n\nIt’s completely private: everything stays on your own phone. I hope it makes your days a little lighter.',
+const KINDS = {
+  personal: {
+    to: 'you', toHint: 'My love', placeholder: 'Write something from the heart…', seal: '✿',
+    floaties: ['💗', '✨', '🌸', '💌', '✿'], sign: f => (f ? `With all my love,\n${f}` : 'With all my love 💛'),
+    message: 'I made this little planner just for you.\n\nA calm place for your days, your work, and all the small things you carry for everyone else, including you.\n\nIt’s completely private: everything stays on your own phone. I hope it makes your days a little lighter.',
+    tagline: 'Your own planner, made just for you.\nFor your days, your work, and you.',
+    perks: ['☀️ Plan your day in one calm place', '🌱 Habits that forgive a missed day', '📓 A journal only you can read', '🔒 Private: it all stays on your device'],
+    hint: 'They’ll get the Personal edition: days, home, habits, journal and money.',
+    open: 'index.html', button: 'Open my planner',
+  },
+  work: {
+    to: 'the team', toHint: 'Priya, or “the team”', placeholder: 'A thank-you, or why you think they’ll like it…', seal: '✦',
+    floaties: ['✨', '📅', '☕', '⭐', '✅'], sign: f => (f ? `Best wishes,\n${f}` : 'Best wishes'),
+    message: 'A small thank-you for everything you do.\n\nThis is DayPlanner: a calm, private planner for the workday. Priorities, meetings, focus time and a ten-minute weekly review, all in one place.\n\nIt runs entirely on your own device, so nothing you type is sent anywhere. There’s a two-minute guide inside to get you started.',
+    tagline: 'A calm, private planner for your workday.\nSet up in seconds. No account needed.',
+    perks: ['📋 Priorities, meetings and tasks in one place', '⏱️ Focus timer and a one-tap standup update', '🗓️ A ten-minute weekly review', '🔒 Private: nothing leaves your device'],
+    hint: 'They’ll get the Work edition: tasks, calendar, focus timer, routines, goals and a weekly review, plus a built-in guide.',
+    open: 'index.html?edition=work', button: 'Open DayPlanner',
+  },
 };
 
 /* ---------- link encoding (UTF-8 → base64url) ---------- */
@@ -23,15 +41,18 @@ function decodeNote(s) {
     const b = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
     const clean = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-    return { t: clean(d.t, 40) || DEFAULT_NOTE.t, f: clean(d.f, 40), m: clean(d.m, 900) || DEFAULT_NOTE.m };
+    const k = d.k === 'work' ? 'work' : 'personal';
+    return { k, t: clean(d.t, 40) || KINDS[k].to, f: clean(d.f, 40), m: clean(d.m, 900) || KINDS[k].message };
   } catch (e) { return null; }
 }
+const defaultNote = k => ({ k, t: KINDS[k].to, f: '', m: KINDS[k].message });
 
 /* ---------- ambience ---------- */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
-(function sky() {
+function sky(kind) {
   const stars = $('#stars');
+  stars.textContent = '';
   for (let i = 0; i < 80; i++) {
     const s = document.createElement('i');
     s.className = 'star';
@@ -39,7 +60,7 @@ const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
     stars.append(s);
   }
   if (reduce) return;
-  ['💗', '✨', '🌸', '💌', '✿'].forEach((e, k) => {
+  KINDS[kind].floaties.forEach(e => {
     for (let i = 0; i < 3; i++) {
       const f = document.createElement('span');
       f.className = 'floaty'; f.textContent = e;
@@ -47,10 +68,11 @@ const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
       stars.append(f);
     }
   });
-})();
+}
 function confetti(n = 120, x = innerWidth / 2, y = innerHeight / 2) {
   if (reduce) return;
-  const fx = $('#fx'), colors = ['#e48aa6', '#f3c98b', '#fff', '#b9a3f0', '#9fd3c7'];
+  const fx = $('#fx'), work = document.body.classList.contains('work');
+  const colors = work ? ['#7aa2e3', '#f3c98b', '#fff', '#9fd3c7', '#b9c7f0'] : ['#e48aa6', '#f3c98b', '#fff', '#b9a3f0', '#9fd3c7'];
   for (let i = 0; i < n; i++) {
     const p = document.createElement('i');
     const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 320;
@@ -61,13 +83,26 @@ function confetti(n = 120, x = innerWidth / 2, y = innerHeight / 2) {
 }
 const show = id => { document.querySelectorAll('.stage').forEach(s => { s.hidden = s.id !== id; }); };
 const centerOf = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+const setKind = k => { document.body.classList.toggle('work', k === 'work'); sky(k); };
 
 /* ---------- gift maker (gift.html#make) ---------- */
 function startMaker() {
   show('maker');
   let link = '';
+  const kind = () => (document.querySelector('input[name="mKind"]:checked') || {}).value === 'work' ? 'work' : 'personal';
+  const refresh = () => {
+    const K = KINDS[kind()];
+    setKind(kind());
+    $('#mTo').placeholder = K.toHint;
+    $('#mMsg').placeholder = K.placeholder;
+    $('#mKindHint').textContent = K.hint;
+    $('#mOut').hidden = true; $('#mPreview').disabled = true;
+  };
+  document.querySelectorAll('input[name="mKind"]').forEach(i => i.addEventListener('change', refresh));
+  refresh();
   $('#mMake').addEventListener('click', () => {
-    const note = { t: $('#mTo').value.trim() || DEFAULT_NOTE.t, f: $('#mFrom').value.trim(), m: $('#mMsg').value.trim() || DEFAULT_NOTE.m };
+    const k = kind();
+    const note = { k, t: $('#mTo').value.trim() || KINDS[k].to, f: $('#mFrom').value.trim(), m: $('#mMsg').value.trim() || KINDS[k].message };
     link = location.origin + location.pathname + '#' + encodeNote(note);
     $('#mLink').value = link;
     $('#mOut').hidden = false;
@@ -83,10 +118,20 @@ function startMaker() {
 
 /* ---------- the reveal ---------- */
 function startGift(note) {
+  const K = KINDS[note.k];
+  setKind(note.k);
   $('#toName').textContent = note.t;
-  $('#dearName').textContent = note.t;
-  $('#sign').textContent = note.f ? `With all my love,\n${note.f}` : 'With all my love 💛';
+  // "Dear my love," / "Hi Finance team," (a leading "the" reads oddly in a greeting)
+  $('.dear').textContent = note.k === 'work' ? `Hi ${note.t.replace(/^the\s+/i, '')},` : `Dear ${note.t},`;
+  $('#seal').textContent = K.seal;
+  $('#sign').textContent = K.sign(note.f);
   $('#sign').style.whiteSpace = 'pre-line';
+  $('#tagline').textContent = K.tagline;
+  $('#tagline').style.whiteSpace = 'pre-line';
+  $('#perks').replaceChildren(...K.perks.map(p => { const li = document.createElement('li'); li.textContent = p; return li; }));
+  $('#openApp').href = K.open;
+  $('#openApp').textContent = K.button;
+  if (note.k === 'work') document.title = 'A little something for you ✨';
   show('act1');
 
   const env = $('#envelope');
@@ -149,6 +194,6 @@ if (window.top !== window.self) {
 } else if (location.hash === '#make') {
   startMaker();
 } else {
-  startGift((location.hash.length > 1 && decodeNote(location.hash.slice(1))) || DEFAULT_NOTE);
+  startGift((location.hash.length > 1 && decodeNote(location.hash.slice(1))) || defaultNote('personal'));
 }
 addEventListener('hashchange', () => location.reload());
