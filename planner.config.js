@@ -113,3 +113,20 @@ window.PLANNER_CONFIG = {
   },
 
 };
+
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  GOOGLE CALENDAR (optional, read-only)
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  Paste your Google OAuth Client ID between the quotes to let people connect
+ *  their Google Calendar. Their meetings (with Google Meet "Join" buttons) then
+ *  appear in DayPlanner automatically. DayPlanner can only READ events; it can
+ *  never change anyone's calendar. Leave it empty to hide the feature.
+ *
+ *  A Client ID is public (it is not a password), so it is fine to keep here.
+ *  It looks like: 123456789012-abc123def456.apps.googleusercontent.com
+ *  Setup steps are in README.md under "Google Calendar".
+ */
+window.PLANNER_GOOGLE = {
+  clientId: '',
+};

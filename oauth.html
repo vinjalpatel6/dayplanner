@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Google sends people back here after they approve read-only calendar access. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DayPlanner · Google Calendar</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f7fb;color:#24324a">
+  <p id="msg" style="padding:2rem;text-align:center">Connecting…</p>
+  <script src="oauth.js"></script>
+</body>
+</html>

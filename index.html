@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Security: the app may only load its own files. It cannot contact any server, run outside code, or be embedded elsewhere. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Security: the app may only load its own files and can only connect to Google’s calendar service (used solely when someone connects their calendar, read-only). It cannot run outside code or be embedded elsewhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src https://www.googleapis.com https://oauth2.googleapis.com; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DayPlanner</title>
@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <div class="scene" id="scene" aria-hidden="true"></div>
@@ -26,7 +26,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="modal"><form id="modalForm" method="dialog"></form></dialog>
   <noscript>DayPlanner needs JavaScript turned on.</noscript>
-  <script src="planner.config.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="planner.config.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

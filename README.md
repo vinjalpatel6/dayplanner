@@ -49,7 +49,7 @@ Then, on the phone, choose **Share → Add to Home Screen** (iPhone, Safari) or 
 
 ## Security
 
-- **No network access.** A strict Content Security Policy only lets the app load its own files. It cannot contact any server, load outside scripts or fonts, or be embedded in another site. There are no trackers, analytics, ads or accounts.
+- **No network access except Google Calendar.** A strict Content Security Policy only lets the app load its own files, and the only server it may contact is Google's calendar service, used solely if someone connects their calendar (read-only, see below). It cannot load outside scripts or fonts, or be embedded in another site. There are no trackers, analytics, ads or accounts.
 - **Optional passcode (Settings → Privacy & security).** It encrypts everything on the device with AES-256-GCM, using a key derived from the passcode (PBKDF2-SHA-256, 600,000 rounds). The passcode is never stored. The planner locks automatically after a chosen idle time, and repeated wrong guesses are slowed down. Backups made while a passcode is set are encrypted too. A forgotten passcode cannot be recovered by anyone.
 - **Untrusted input is cleaned.** Every load and every restored backup is validated field by field, and all text is escaped before display.
 - **Private notifications.** By default, reminders on the lock screen don't show event names.
@@ -88,6 +88,29 @@ Both include the built-in **Guide** (menu → Guide), which explains every featu
 3. Write your note, press **Make the link**, and send it in a message or email. One link works for a whole team: everyone who opens it gets their own private planner.
 
 The note lives only in the part after `#`, which browsers never send to the server, so it's never stored on GitHub or anywhere else.
+
+## Google Calendar (optional, read-only)
+
+When a Google OAuth Client ID is set in `planner.config.js`, everyone gets **Settings → Google Calendar → Connect**. After one sign-in on Google's own page, their meetings appear on Today and in the Calendar with a **Join** button for Google Meet (and Zoom, Teams or Webex links). They are also included in reminders and in *Copy my standup*. Events refresh by themselves while DayPlanner is open. Because there is no DayPlanner server, Google asks for a quick sign-in again after an hour away; one tap on **↻ Update from Google** handles it.
+
+**What it can and can't do**
+- Scope `calendar.events.readonly`: it can read events and **can never create, change or delete anything**.
+- No Google code runs inside DayPlanner. Sign-in happens in a Google pop-up, and `oauth.html` hands the short-lived token to the planner only after checking a one-time random code (the `state` value), so another site can't inject a sign-in.
+- The token is kept in memory and this tab's session storage only, never in saved data or backups. Events go from Google straight to the device; only title, time, location and the join/calendar links are kept. Every link is checked against a list of known meeting sites before it is shown.
+- The security policy allows connections only to `www.googleapis.com` (calendar) and `oauth2.googleapis.com` (to cancel access on Disconnect). Everything else stays blocked.
+- **Disconnect** removes all synced events from the device and asks Google to cancel the access.
+
+**One-time setup (about 10 minutes, done by the owner in a browser)**
+1. Sign in to <https://console.cloud.google.com> with your **work Google Workspace account** and create a project (for example "DayPlanner").
+2. **APIs & Services → Library**: enable **Google Calendar API**.
+3. **Google Auth Platform → Branding / Audience** (the "OAuth consent screen"): choose **Internal**. Only people in your company can then sign in, and Google's app review isn't needed. Add the app name and a support email.
+4. **Data access**: add the scope `.../auth/calendar.events.readonly`.
+5. **Clients → Create client → Web application**.
+   - Authorised JavaScript origins: `https://vinjalpatel6.github.io`
+   - Authorised redirect URIs: `https://vinjalpatel6.github.io/dayplanner/oauth.html`
+6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`; it is public, not a secret) into `planner.config.js` → `window.PLANNER_GOOGLE.clientId` and commit. Everyone sees the Connect button on their next visit.
+
+If sign-in says the app is blocked, your Workspace admin may need to allow it under **Admin console → Security → API controls → App access control** (search for the Client ID and mark it Trusted).
 
 ## Changing the planners (`planner.config.js`)
 

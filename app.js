@@ -163,6 +163,7 @@ function defaults(edition = START_EDITION || 'personal') {
     settings: { name: '', welcomed: false, edition: EDITIONS[edition] ? edition : 'personal', cfgSnap: '', accent: '', bg: '', budget: 2000, currency: '$', reminders: false, privateNotifs: true, autoLock: 10, backupEvery: 7, lastBackup: null, focusMin: 25, breakMin: 5,
       glass: true, glassAlpha: 62, glassBlur: 22, menu: 'left', menuCompact: false, motion: 'auto', font: 'classic', density: 'cozy', ...fromEd },
     tasks: [], events: [], expenses: [], books: [], goals: [], resets: {}, days: {},
+    gcal: { connected: false, account: '', syncedAt: 0, events: [] },
     habits: ed.habits.map(([icon, name]) => ({ id: uid(), name, icon, log: {} })),
     care: ed.care.map(text => ({ id: uid(), text })),
   };
@@ -173,6 +174,10 @@ function defaults(edition = START_EDITION || 'personal') {
 const RE = {
   id: /^[a-z0-9]{4,24}$/, date: /^\d{4}-\d{2}-\d{2}$/, time: /^([01]\d|2[0-3]):[0-5]\d$/,
   img: /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/, hex: /^#[0-9a-f]{6}$/i,
+  email: /^[^\s@<>"'`]{1,64}@[^\s@<>"'`]{1,190}$/, gid: /^[A-Za-z0-9_@.-]{1,200}$/,
+  // only video-call links from well-known services, and links back to Google Calendar
+  join: /^https:\/\/(meet\.google\.com|([a-z0-9-]+\.)*zoom\.us|teams\.microsoft\.com|teams\.live\.com|([a-z0-9-]+\.)*webex\.com)\/[^\s"'<>`]{0,400}$/,
+  glink: /^https:\/\/(www\.google\.com\/calendar|calendar\.google\.com)\/[^\s"'<>`]{0,600}$/,
 };
 const str = (v, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
 const plainText = (v, max) => str(v, max).replace(/[<>&"'`\\]/g, '');
@@ -185,6 +190,18 @@ const okEnum = (v, list, d) => (list.includes(v) ? v : d);
 const arr = v => (Array.isArray(v) ? v : []);
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const datedEntries = v => Object.entries(obj(v)).filter(([k]) => RE.date.test(k));
+// One synced Google Calendar event, reduced to the few fields DayPlanner shows.
+function cleanGEvent(e) {
+  e = obj(e);
+  const id = typeof e.id === 'string' && RE.gid.test(e.id) ? e.id : null, date = okDate(e.date);
+  if (!id || !date) return null;
+  return {
+    id, date, end: okDate(e.end) || date, time: okTime(e.time), endTime: okTime(e.endTime),
+    title: str(e.title, 300) || 'Busy', location: str(e.location, 200),
+    join: typeof e.join === 'string' && RE.join.test(e.join) ? e.join : '',
+    link: typeof e.link === 'string' && RE.glink.test(e.link) ? e.link : '',
+  };
+}
 function sanitize(input) {
   const d = obj(input), base = defaults(), b = base.settings, s = obj(d.settings);
   const area = v => okEnum(v, Object.keys(AREAS), 'personal');
@@ -211,6 +228,7 @@ function sanitize(input) {
     },
     tasks: arr(d.tasks).map(obj).map(x => ({ id: okId(x.id), title: str(x.title, 300) || 'Untitled', area: area(x.area), due: okDate(x.due), star: !!x.star, done: !!x.done, doneAt: okDate(x.doneAt), notes: str(x.notes, 5000), created: okNum(x.created, 0, 1e14, Date.now()) })),
     events: arr(d.events).map(obj).map(e => ({ id: okId(e.id), title: str(e.title, 300) || 'Event', date: okDate(e.date) || today(), time: okTime(e.time), area: area(e.area), notes: str(e.notes, 5000) })),
+    gcal: (() => { const g = obj(d.gcal); return { connected: !!g.connected, account: RE.email.test(g.account) ? g.account : '', syncedAt: okNum(g.syncedAt, 0, 1e14, 0), events: arr(g.events).slice(0, 1500).map(cleanGEvent).filter(Boolean) }; })(),
     expenses: arr(d.expenses).map(obj).map(e => ({ id: okId(e.id), amount: okNum(e.amount, 0, 1e9, 0), desc: str(e.desc, 200) || 'Expense', cat: safe(e.cat, 24) || 'Other', date: okDate(e.date) || today() })),
     books: arr(d.books).map(obj).map(x => ({ id: okId(x.id), title: str(x.title, 200) || 'Book', author: str(x.author, 200), pages: okNum(x.pages, 0, 1e5, 0), read: okNum(x.read, 0, 1e5, 0), log: log(x.log), started: okDate(x.started), finished: okDate(x.finished) })),
     goals: arr(d.goals).map(obj).map(g => ({ id: okId(g.id), title: str(g.title, 200) || 'Dream', next: str(g.next, 300), img: okImg(g.img), done: !!g.done, created: okDate(g.created) })),
@@ -283,6 +301,9 @@ function ensureSynced() {
   if (vault.locked || syncedFor.has(S)) return;
   syncedFor.add(S);
   if (syncConfig({ keepOwn: S.settings.welcomed })) save();
+  // finish a Google sign-in that came back while the planner was locked or loading
+  if (gPending) { const p = gPending; gPending = null; setTimeout(() => gAccept(p)); }
+  else setTimeout(gMaybeSync);
 }
 // Shared lists follow the planner's own settings.
 function applyLabels() {
@@ -338,7 +359,12 @@ const ui = {
 };
 
 /* ---------- derived data ---------- */
-const eventsOn = d => S.events.filter(e => e.date === d).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+// Google Calendar events (read-only) join the planner's own events wherever events appear.
+const gArea = () => (S.settings.edition === 'personal' ? 'personal' : 'work');
+const gEvents = () => (S.gcal && S.gcal.connected ? S.gcal.events.map(e => ({ ...e, g: true, area: gArea() })) : []);
+const allEvents = () => [...S.events, ...gEvents()];
+const eventsOn = d => [...S.events.filter(e => e.date === d), ...gEvents().filter(e => (e.time ? e.date === d : e.date <= d && d <= e.end))]
+  .sort((a, b) => (a.time || '00').localeCompare(b.time || '00'));
 function taskSort(a, b) {
   if (a.done !== b.done) return a.done ? 1 : -1;
   if (!!a.star !== !!b.star) return a.star ? -1 : 1;
@@ -385,6 +411,120 @@ function markBackedUp() {
   toast('🔒 Encrypted backup saved. Keep it in iCloud Drive, Google Drive or OneDrive.');
   return true;
 }
+/* ---------- Google Calendar (optional, read-only) ----------
+   How it stays private:
+   • No Google code runs inside DayPlanner. People sign in on Google's own page (a pop-up), which
+     sends back a short-lived token that can only READ calendar events.
+   • The token lives in memory and in this tab's session storage only, never in saved data or backups.
+   • Events travel from Google straight to this device; there is no DayPlanner server.
+   • The security policy lets the app contact Google's calendar service and nothing else. */
+const GOOGLE = (() => {
+  const g = window.PLANNER_GOOGLE && typeof window.PLANNER_GOOGLE === 'object' ? window.PLANNER_GOOGLE : {};
+  const id = typeof g.clientId === 'string' ? g.clientId.trim() : '';
+  return { clientId: /^[0-9]{5,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/.test(id) ? id : '' };
+})();
+const G_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+const G_API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const gAuth = { token: '', exp: 0, busy: false, error: '' };
+let gPending = null;
+try { const s = JSON.parse(sessionStorage.getItem('dp.g') || 'null'); if (s && typeof s.token === 'string' && s.exp > Date.now()) { gAuth.token = s.token; gAuth.exp = s.exp; } } catch (e) { /* ignore */ }
+const gOn = () => !!(GOOGLE.clientId && S.gcal && S.gcal.connected);
+const gTokenOk = () => !!gAuth.token && gAuth.exp > Date.now() + 30000;
+const gAgo = () => { const m = Math.round((Date.now() - S.gcal.syncedAt) / 60000); return !S.gcal.syncedAt ? 'not yet' : m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmtDate(ymd(new Date(S.gcal.syncedAt))); };
+
+function gSignIn() {
+  if (!GOOGLE.clientId) return;
+  const nonce = b64(crypto.getRandomValues(new Uint8Array(18))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const redirect = new URL('oauth.html', location.href); redirect.hash = ''; redirect.search = '';
+  const url = mode => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+    client_id: GOOGLE.clientId, redirect_uri: redirect.href, response_type: 'token', scope: G_SCOPE,
+    include_granted_scopes: 'true', state: `${nonce}.${mode}`, ...(S.gcal.account ? { login_hint: S.gcal.account } : {}),
+  });
+  sessionStorage.setItem('dp.g.state', nonce);
+  const w = window.open(url('p'), 'dp-google', 'popup,width=500,height=660');
+  if (!w) { // pop-ups blocked (or a phone home-screen app): sign in in this tab and come back
+    sessionStorage.setItem('dp.g.return', location.hash || '#/today');
+    location.href = url('r');
+  }
+}
+// Accept a sign-in result only if it answers the request this tab made (the "state" check).
+function gAccept(d) {
+  d = obj(d);
+  const want = sessionStorage.getItem('dp.g.state');
+  if (!want || d.state !== want) return;
+  if (vault.locked) { gPending = d; return; } // finish after the planner is unlocked
+  sessionStorage.removeItem('dp.g.state');
+  if (d.error || !d.token) { gAuth.error = d.error === 'access_denied' ? 'Google access wasn’t allowed.' : 'Google sign-in didn’t finish. Try again.'; render(); return; }
+  if (!/^[A-Za-z0-9._~+/=-]{20,4096}$/.test(d.token) || !String(d.scope).includes('calendar')) { gAuth.error = 'Google didn’t give calendar access.'; render(); return; }
+  gAuth.token = d.token;
+  gAuth.exp = Date.now() + okNum(d.expires, 60, 3600, 3600) * 1000;
+  sessionStorage.setItem('dp.g', JSON.stringify({ token: gAuth.token, exp: gAuth.exp }));
+  gAuth.error = '';
+  S.gcal.connected = true;
+  gSync({ quiet: false });
+}
+if ('BroadcastChannel' in window) new BroadcastChannel('dp-oauth').addEventListener('message', ev => gAccept(ev.data));
+addEventListener('storage', ev => { if (ev.key === 'dp.oauth.msg' && ev.newValue) { try { gAccept(JSON.parse(ev.newValue)); } catch (e) { /* ignore */ } } });
+try { const h = sessionStorage.getItem('dp.g.handoff'); if (h) { sessionStorage.removeItem('dp.g.handoff'); gPending = JSON.parse(h); } } catch (e) { /* ignore */ }
+
+function gForget() { gAuth.token = ''; gAuth.exp = 0; sessionStorage.removeItem('dp.g'); }
+function fromGoogle(it) {
+  it = obj(it);
+  if (it.status === 'cancelled' || it.eventType === 'workingLocation') return null;
+  if (arr(it.attendees).some(a => a && a.self && a.responseStatus === 'declined')) return null;
+  const s = obj(it.start), en = obj(it.end), hm = x => `${pad(x.getHours())}:${pad(x.getMinutes())}`;
+  let date, end, time = null, endTime = null;
+  if (s.dateTime) { const a = new Date(s.dateTime), b = new Date(en.dateTime || s.dateTime); if (isNaN(a)) return null; date = ymd(a); time = hm(a); end = isNaN(b) ? date : ymd(b); endTime = isNaN(b) ? null : hm(b); }
+  else if (s.date) { date = s.date; end = typeof en.date === 'string' && RE.date.test(en.date) ? addDays(en.date, -1) : s.date; }
+  else return null;
+  const video = arr(obj(it.conferenceData).entryPoints).find(p => p && p.entryPointType === 'video');
+  return cleanGEvent({ id: it.id, date, end, time, endTime, title: it.summary, location: it.location, join: it.hangoutLink || (video && video.uri), link: it.htmlLink });
+}
+async function gSync({ quiet = true } = {}) {
+  if (!gOn() || vault.locked || gAuth.busy) return false;
+  if (!gTokenOk()) { gForget(); if (!quiet) gSignIn(); else render(); return false; }
+  gAuth.busy = true;
+  try {
+    const items = []; let pageToken = '', account = '';
+    for (let page = 0; page < 5; page++) {
+      const q = new URLSearchParams({
+        timeMin: parseYmd(addDays(today(), -14)).toISOString(), timeMax: parseYmd(addDays(today(), 90)).toISOString(),
+        singleEvents: 'true', orderBy: 'startTime', maxResults: '500',
+        fields: 'summary,nextPageToken,items(id,status,eventType,summary,location,start,end,hangoutLink,htmlLink,conferenceData/entryPoints(entryPointType,uri),attendees(self,responseStatus))',
+        ...(pageToken ? { pageToken } : {}),
+      });
+      const res = await fetch(`${G_API}?${q}`, { headers: { Authorization: `Bearer ${gAuth.token}` }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      if (res.status === 401 || res.status === 403) { gForget(); gAuth.error = res.status === 403 ? 'Google said no. Your organisation may need to allow DayPlanner.' : ''; render(); return false; }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = obj(await res.json());
+      items.push(...arr(data.items)); account = data.summary; pageToken = typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+      if (!pageToken) break;
+    }
+    S.gcal.events = items.map(fromGoogle).filter(Boolean).slice(0, 1500);
+    if (RE.email.test(account)) S.gcal.account = account;
+    S.gcal.syncedAt = Date.now(); gAuth.error = '';
+    commit();
+    if (!quiet) toast(`📅 Google Calendar updated · ${plural(S.gcal.events.filter(e => e.date >= today()).length, 'upcoming event')}`);
+    return true;
+  } catch (e) {
+    gAuth.error = 'Couldn’t reach Google just now. It will try again.';
+    if (!quiet) toast(gAuth.error);
+    return false;
+  } finally { gAuth.busy = false; }
+}
+// Quietly refresh while a valid token exists: on open, on return to the app, and every 10 minutes.
+function gMaybeSync() { if (gOn() && gTokenOk() && Date.now() - S.gcal.syncedAt > 4 * 60000) gSync(); }
+setInterval(gMaybeSync, 10 * 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gMaybeSync(); });
+// Small status line + button shown with the calendar.
+function gStatus() {
+  if (!GOOGLE.clientId) return '';
+  if (!S.gcal.connected) return `<button class="link g-connect" data-act="gConnect">📅 Connect Google Calendar</button>`;
+  return gTokenOk()
+    ? `<span class="g-status muted small" title="Updates automatically">Google · ${gAgo()}</span>`
+    : `<button class="chip g-sync" data-act="gUpdate" title="Google asks for a quick sign-in after an hour away">↻ Update from Google</button>`;
+}
+
 // Ask the browser not to clear DayPlanner's storage when space runs low.
 function askPersistentStorage() { try { navigator.storage?.persist?.(); } catch (e) { /* optional */ } }
 
@@ -612,7 +752,7 @@ const notified = new Set();
 function checkReminders() {
   if (!S.settings.reminders) return;
   const now = new Date(), t = today();
-  for (const e of S.events) {
+  for (const e of eventsOn(t)) {
     if (e.date !== t || !e.time) continue;
     const [h, m] = e.time.split(':').map(Number);
     const at = new Date(); at.setHours(h, m, 0, 0);
@@ -692,6 +832,13 @@ function taskRow(x) {
   </li>`;
 }
 function eventRow(e, showDate = false) {
+  if (e.g) return `<li class="event g-event">
+    <span class="when">${e.time ? fmtTime(e.time) : 'All day'}${showDate ? `<small>${dueLabel(e.date)}</small>` : e.endTime && e.time ? `<small>to ${fmtTime(e.endTime)}</small>` : ''}</span>
+    <span class="bar ${e.area}"></span>
+    ${e.link ? `<a class="ttl" href="${esc(e.link)}" target="_blank" rel="noopener noreferrer" title="Open in Google Calendar">${esc(e.title)}</a>` : `<span class="ttl">${esc(e.title)}</span>`}
+    ${e.join ? `<a class="btn join" href="${esc(e.join)}" target="_blank" rel="noopener noreferrer" aria-label="Join ${esc(e.title)}">Join</a>` : ''}
+    <span class="g-badge" title="From Google Calendar" aria-label="From Google Calendar">G</span>
+  </li>`;
   return `<li class="event">
     <span class="when">${e.time ? fmtTime(e.time) : 'All day'}${showDate ? `<small>${dueLabel(e.date)}</small>` : ''}</span>
     <span class="bar ${e.area}"></span>
@@ -742,7 +889,7 @@ VIEWS.today = () => {
   const doneToday = S.tasks.filter(x => x.done && x.doneAt === t);
   const work = open.filter(x => x.area === 'work').sort(taskSort);
   const life = open.filter(x => x.area !== 'work').sort(taskSort);
-  const evs = eventsOn(t), next = S.events.filter(e => e.date > t && e.date <= addDays(t, 7)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 4);
+  const evs = eventsOn(t), next = allEvents().filter(e => e.date > t && e.date <= addDays(t, 7)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 4);
   const water = rec.water || 0;
   const careDone = rec.care || [];
   const left = st.budget - monthSpent(t.slice(0, 7));
@@ -754,7 +901,7 @@ VIEWS.today = () => {
   const CARDS = {
     plan: () => `
     <section class="card span2">
-      <div class="card-head"><h2>${icon("calendar")}Today’s plan</h2>${pageOn('calendar') ? '<a href="#/calendar" class="link">Calendar</a>' : ''}</div>
+      <div class="card-head"><h2>${icon("calendar")}Today’s plan</h2><span class="head-actions">${gStatus()}${pageOn('calendar') ? '<a href="#/calendar" class="link">Calendar</a>' : ''}</span></div>
       ${evs.length ? `<ul class="list">${evs.map(e => eventRow(e)).join('')}</ul>` : empty('Nothing scheduled. The day is yours.')}
       ${next.length ? `<h3 class="mini">Coming up this week</h3><ul class="list compact">${next.map(e => eventRow(e, true)).join('')}</ul>` : ''}
     </section>`,
@@ -879,7 +1026,7 @@ VIEWS.calendar = () => {
   return `
   <header class="page-head">
     <h1>${base.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h1>
-    <div class="row"><button class="btn" data-act="calMove" data-n="-1" aria-label="Previous month">‹</button><button class="btn" data-act="calToday">Today</button><button class="btn" data-act="calMove" data-n="1" aria-label="Next month">›</button></div>
+    <div class="row">${gStatus()}<button class="btn" data-act="calMove" data-n="-1" aria-label="Previous month">‹</button><button class="btn" data-act="calToday">Today</button><button class="btn" data-act="calMove" data-n="1" aria-label="Next month">›</button></div>
   </header>
   <div class="cal-layout">
     <div class="card cal">
@@ -1122,7 +1269,7 @@ VIEWS.reset = () => {
   const moods = days.map(d => (S.days[d] || {}).mood).filter(v => v != null);
   const avgMood = moods.length ? MOODS[Math.round(sum(moods) / moods.length)][0] : '·';
   const pages = sum(S.books.flatMap(b => days.map(d => (b.log || {})[d] || 0)));
-  const nextWeek = S.events.filter(e => e.date > days[6] && e.date <= addDays(days[6], 7)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const nextWeek = allEvents().filter(e => e.date > days[6] && e.date <= addDays(days[6], 7)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const past = Object.entries(S.resets).filter(([k]) => k !== ws).sort((a, b) => b[0].localeCompare(a[0]));
   return `
   <header class="page-head"><h1>${esc(pageName('reset'))}</h1><span class="pill">Week of ${fmtDate(ws, { month: 'short', day: 'numeric' })}</span></header>
@@ -1210,10 +1357,21 @@ VIEWS.guide = () => {
     </ul>
   </section>` : ''}
 
+  ${GOOGLE.clientId ? `<section class="card stack guide">
+    <h2>📅 Your Google Calendar</h2>
+    <ul class="tips">
+      <li><b>Settings → Google Calendar → Connect</b>, then sign in with your ${work ? 'work ' : ''}Google account. ${S.gcal.connected ? '<b>You’re connected ✓</b>' : ''}</li>
+      <li>Your meetings then appear on Today and in the Calendar automatically, with a <b>Join</b> button for Google Meet, Zoom or Teams links. Tap a meeting to open it in Google Calendar.</li>
+      <li>They’re included in reminders and in <b>Copy my standup</b>.</li>
+      <li>It updates on its own while DayPlanner is open. After an hour away, tap <b>↻ Update from Google</b> (Google asks apps without a server to check in hourly; it’s usually instant).</li>
+      <li>It’s <b>read-only</b>: DayPlanner can never change your calendar. Events you add in DayPlanner stay in DayPlanner.</li>
+    </ul>
+  </section>` : ''}
+
   <section class="card stack guide">
     <h2>🔒 Private by design</h2>
     <ul class="tips">
-      <li>Everything you type is stored <b>only in this browser on this device</b>. There’s no account, no server and no tracking, and the app is technically blocked from sending data anywhere.</li>
+      <li>Everything you type is stored <b>only in this browser on this device</b>. There’s no account, no server and no tracking, and the app is technically blocked from sending your data anywhere${GOOGLE.clientId ? " (the only connection it can make is to read your Google Calendar, if you connect it)" : ""}.</li>
       <li><b>Lock it:</b> Settings → Privacy &amp; security → set a passcode. Everything is then encrypted (AES-256), and the planner locks itself after a few idle minutes.</li>
       <li><b>Back it up:</b> clearing your browser data would erase the planner. Settings → Backups saves an encrypted copy you can keep in OneDrive, iCloud or Google Drive, and restore on any device.</li>
       ${work ? '<li><b>On a work computer,</b> your organisation’s IT may manage the device. Follow your company’s policies on what you store, and keep confidential client or company data in approved systems.</li>' : ''}
@@ -1353,10 +1511,27 @@ VIEWS.settings = () => {
       <div><button class="btn primary" data-act="setPass">${icon('lock')}Set a passcode</button></div>`}
     <ul class="sec-facts">
       <li>No account, no tracking, no ads, no analytics.</li>
-      <li>Nothing is sent over the internet: a strict security policy blocks the app from contacting any server.</li>
+      <li>${GOOGLE.clientId ? "Nothing you type is sent anywhere. A strict security policy blocks every connection except Google’s calendar service, which is used only if you connect your calendar, and only to read events." : "Nothing is sent over the internet: a strict security policy blocks the app from contacting any server."}</li>
       <li>Open source: every line can be read and checked.</li>
     </ul>
   </section>
+  ${GOOGLE.clientId ? `<section class="card stack">
+    <h2>📅 Google Calendar</h2>
+    ${S.gcal.connected ? `
+      <p class="sec-on">Connected${S.gcal.account ? ` as <b>${esc(S.gcal.account)}</b>` : ''} · updated ${gAgo()} · ${plural(S.gcal.events.filter(e => e.date >= today()).length, 'upcoming event')}</p>
+      <p class="muted small">Your meetings appear on Today and in the Calendar, with a <b>Join</b> button for Google Meet, and in reminders and your standup update. It refreshes on its own while DayPlanner is open. After an hour away, Google asks for a quick sign-in: tap <b>Update from Google</b>.</p>
+      <div class="row wrap"><button class="btn primary" data-act="gUpdate">↻ Update now</button><button class="btn danger" data-act="gDisconnect">Disconnect</button></div>`
+    : `
+      <p class="muted small">Bring in your meetings automatically, with one-tap <b>Join</b> buttons for Google Meet.</p>
+      <ul class="sec-facts">
+        <li><b>Read-only:</b> DayPlanner can see your events but can never change your calendar.</li>
+        <li>Events go from Google straight to this device. There is no DayPlanner server in between.</li>
+        <li>You sign in on Google’s own page; DayPlanner never sees your password.</li>
+        <li>Disconnect any time here, or in your Google Account under Security → Third-party connections.</li>
+      </ul>
+      <div><button class="btn primary" data-act="gConnect">Connect Google Calendar</button></div>`}
+    ${gAuth.error ? `<p class="form-err">${esc(gAuth.error)}</p>` : ''}
+  </section>` : ''}
   <section class="card stack">
     <h2>Reminders</h2>
     <p class="muted small">A gentle ping 10 minutes before timed events and when a focus session ends. Works while DayPlanner is open (in a tab or as a home-screen app).</p>
@@ -1562,6 +1737,17 @@ function openModal(title, body, onSave, saveLabel = 'Save') {
 const findTask = id => S.tasks.find(x => x.id === id);
 const ACT = {
   undo() { if (ui.undo) { S = JSON.parse(ui.undo); ui.undo = null; commit(); toast('Undone'); } },
+  gConnect() { gSignIn(); },
+  gUpdate() { if (gTokenOk()) gSync({ quiet: false }); else gSignIn(); },
+  async gDisconnect() {
+    if (!confirm('Disconnect Google Calendar? Its events will be removed from DayPlanner on this device. Your Google Calendar itself is not changed.')) return;
+    const token = gAuth.token;
+    gForget(); sessionStorage.removeItem('dp.g.state');
+    S.gcal = { connected: false, account: '', syncedAt: 0, events: [] };
+    commit(); toast('Google Calendar disconnected');
+    // also tell Google to cancel the access (best effort)
+    if (token) { try { await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }), credentials: 'omit' }); } catch (e) { /* already expired */ } }
+  },
   edition(d) {
     const st = S.settings, ed = EDITIONS[d.k];
     if (!ed || d.k === st.edition) return;

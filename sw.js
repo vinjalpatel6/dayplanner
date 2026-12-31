@@ -1,8 +1,8 @@
 // DayPlanner offline support: keeps a copy of the app's own files so it opens without internet.
 // It only ever touches this site's own files and never sees or stores planner data.
-const CACHE = 'dayplanner-v8';
-const FILES = ['./', './index.html', './styles.css?v=8', './planner.config.js?v=8', './app.js?v=8', './icon.svg', './manifest.webmanifest',
-  './gift.html', './gift.css?v=8', './gift.js?v=8'];
+const CACHE = 'dayplanner-v9';
+const FILES = ['./', './index.html', './styles.css?v=9', './planner.config.js?v=9', './app.js?v=9', './icon.svg', './manifest.webmanifest',
+  './gift.html', './gift.css?v=9', './gift.js?v=9'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));

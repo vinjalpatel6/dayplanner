@@ -627,3 +627,13 @@ body.is-locked .view { min-height: 100vh; display: grid; place-items: center; pa
 .ph-ico { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .ph-ico .ico { width: 1.2rem; height: 1.2rem; }
 .welcome .link { display: inline-block; margin-top: .6rem; }
+
+/* ---------- Google Calendar ---------- */
+.head-actions { display: inline-flex; align-items: center; gap: .7rem; flex-wrap: wrap; justify-content: flex-end; }
+.g-event .ttl { text-decoration: none; color: inherit; }
+.g-event a.ttl:hover { text-decoration: underline; }
+.g-event .btn.join { padding: .25rem .75rem; font-size: .8rem; background: var(--accent) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; flex: none; text-decoration: none; }
+.g-badge { flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; font: 700 .65rem/1 system-ui, sans-serif; color: #fff; background: conic-gradient(#4285f4 0 25%, #34a853 0 50%, #fbbc05 0 75%, #ea4335 0); opacity: .85; }
+.g-status { white-space: nowrap; }
+.g-connect { font-size: .88rem; }
+.chip.g-sync { font-size: .8rem; padding: .3rem .7rem; }
