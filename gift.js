@@ -24,7 +24,7 @@ const KINDS = {
     floaties: ['✨', '📅', '☕', '⭐', '✅'], sign: f => (f ? `Best wishes,\n${f}` : 'Best wishes'),
     message: 'A small thank-you for everything you do.\n\nThis is DayPlanner: a calm, private planner for the workday. Priorities, meetings, focus time and a ten-minute weekly review, all in one place.\n\nIt runs entirely on your own device, so nothing you type is sent anywhere. There’s a two-minute guide inside to get you started.',
     tagline: 'A calm, private planner for your workday.\nSet up in seconds. No account needed.',
-    perks: ['📋 Priorities, meetings and tasks in one place', '⏱️ Focus timer and a one-tap standup update', '🗓️ A ten-minute weekly review', '🔒 Private: nothing leaves your device'],
+    perks: ['📅 Your Google Calendar meetings, with one-tap Join', '📋 Priorities and tasks right next to them', '⏱️ Focus timer and a one-tap standup update', '🔒 Private: your notes never leave your device'],
     hint: 'They’ll get the Work edition: tasks, calendar, focus timer, routines, goals and a weekly review, plus a built-in guide.',
     open: 'index.html?edition=work', button: 'Open DayPlanner',
   },

@@ -17,6 +17,8 @@ Send it to a partner, a friend, a parent, your boss or your whole team. Each per
    - **💼 A colleague or team**: a clean, professional blue style that opens the **Work** edition. Good for a boss, co-workers or a whole department.
 3. Write a short note, press **Make the link**, and send it by text, chat or email.
 
+The colleague style also includes two short notes inside the gift: **Why not just use Google Calendar?** and **Make the most of it in 5 minutes**. A matching ready-to-paste email is in [`email-for-colleagues.md`](email-for-colleagues.md).
+
 One link works for any number of people: everyone who opens it gets their own separate, private planner. The note lives only in the part of the link after `#`, which browsers never send to a server, so it isn't stored on GitHub or anywhere else.
 
 ## What's inside

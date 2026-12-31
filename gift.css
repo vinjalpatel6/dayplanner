@@ -153,3 +153,18 @@ body.work .lid { background: linear-gradient(135deg, #a3c0ef, #4c74b8); }
 body.work .reveal h1 { text-shadow: 0 4px 30px rgba(140, 180, 255, .5); }
 body.work .bloom { filter: drop-shadow(0 8px 24px rgba(140, 180, 255, .55)); }
 body.work .maker-card .kind label span, body.work .maker-card input, body.work .maker-card textarea, body.work .maker-card .btn { border-color: #d5dfee; }
+
+/* ---------- colleague gift: "why" note and quick-start tips ---------- */
+#act3 { overflow-y: auto; justify-content: safe center; }
+.work-only { display: none; }
+body.work .work-only { display: grid; }
+.more { gap: .55rem; width: min(460px, 92vw); text-align: left; margin-top: .4rem; opacity: 0; animation: fadeUp .7s var(--ease) 1.8s forwards; }
+.more details { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-radius: 14px; padding: .2rem 1rem; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.more summary { cursor: pointer; font-weight: 600; padding: .65rem 0; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: "+"; font-size: 1.2rem; transition: transform .3s var(--ease); }
+.more details[open] summary::after { transform: rotate(45deg); }
+.more p, .more li { font-size: .92rem; line-height: 1.5; }
+.more ul, .more ol { padding-left: 1.2rem; margin: .4rem 0; display: grid; gap: .35rem; }
+.more p { margin: .4rem 0; }
+.more .small { font-size: .82rem; opacity: .8; margin-bottom: .8rem; }
