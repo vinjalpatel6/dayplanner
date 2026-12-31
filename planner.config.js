@@ -9,7 +9,7 @@
  *    customised something themselves (Settings → Make it yours), their choice is
  *    kept unless you change that same thing here.
  *  • Nobody's tasks, notes or history are ever touched by this file.
- *  • If you make a typo the planner simply falls back to its built-in defaults,
+ *  • If you make a typo, planners simply keep their current setup until it is fixed,
  *    so nothing breaks. (Tip: every line inside a list ends with a comma.)
  *
  *  To edit on GitHub: open this file, click the pencil ✏️, make the change,
@@ -121,11 +121,12 @@ window.PLANNER_CONFIG = {
  *  Paste your Google OAuth Client ID between the quotes to let people connect
  *  their Google Calendar. Their meetings (with Google Meet "Join" buttons) then
  *  appear in DayPlanner automatically. DayPlanner can only READ events; it can
- *  never change anyone's calendar. Leave it empty to hide the feature.
+ *  never change anyone's calendar. It is switched on for this site; set it
+ *  back to '' (empty quotes) to hide the feature for everyone.
  *
  *  A Client ID is public (it is not a password), so it is fine to keep here.
  *  It looks like: 123456789012-abc123def456.apps.googleusercontent.com
- *  Setup steps are in README.md under "Google Calendar".
+ *  Setup steps for your own copy are in README.md under "Google Calendar".
  */
 window.PLANNER_GOOGLE = {
   clientId: '735845405633-ti510b16f21ec9dsna3mc9nv2idnrgif.apps.googleusercontent.com',

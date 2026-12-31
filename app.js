@@ -1,7 +1,8 @@
 'use strict';
 /*
  * DayPlanner: a gentle, open-source day planner.
- * MIT License. Everything is stored in this browser (localStorage); nothing is sent anywhere.
+ * MIT License. Everything is stored in this browser (localStorage). The only outside connection
+ * is an optional, read-only Google Calendar sync that each person chooses to turn on.
  */
 
 /* ---------- helpers ---------- */
@@ -388,8 +389,8 @@ function habitStats(h) {
 const currentBook = () => S.books.find(b => !b.finished);
 
 /* ---------- backups ----------
-   Always encrypted (AES-256-GCM). On phones the share sheet lets her save straight to
-   iCloud Drive / Google Drive; on laptops it downloads so she can keep it in a synced folder. */
+   Always encrypted (AES-256-GCM). On phones the share sheet lets people save straight to
+   iCloud Drive / Google Drive; on laptops it downloads so they can keep it in a synced folder. */
 const hasData = () => S.tasks.length + S.events.length + S.expenses.length + S.books.length + S.goals.length + Object.keys(S.days).length > 0;
 function daysSince(d) { return d ? Math.round((parseYmd(today()) - parseYmd(d)) / 864e5) : Infinity; }
 const backupDue = () => S.settings.backupEvery > 0 && hasData() && daysSince(S.settings.lastBackup) >= S.settings.backupEvery;
@@ -693,7 +694,7 @@ function chime() {
     });
   } catch (e) { /* sound is optional */ }
 }
-// In-page toast + chime, plus a system notification if she allowed them.
+// In-page toast + chime, plus a system notification if the person allowed them.
 // `systemText` lets callers show less on the lock screen than in the app (private notifications).
 function notify(title, body, systemText = null) {
   chime();
